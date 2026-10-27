@@ -38,6 +38,9 @@
 #import "X11Window.h"
 #import <X11/Xatom.h>
 #import <X11/Xutil.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
 
 @implementation X11Window
 
@@ -217,6 +220,8 @@ static NSData *makeWindowIcon() {
                             .res_class = (char *) name};
     XSetClassHint(_display, _window, &classHint);
 
+    [self setClientIdentity];
+
     XSetWindowBackgroundPixmap(_display, _window, None);
 
     _isModal = [delegate isSheet] || [NSApp modalWindow] == delegate;
@@ -352,6 +357,72 @@ static NSData *makeWindowIcon() {
                     XInternAtom(dpy, "_MOTIF_WM_HINTS", False), 32,
                     PropModeReplace, (const unsigned char *) &hints,
                     sizeof(hints) / sizeof(long));
+}
+
+// Fork: el gestor de ventanas y el escritorio (el Quit de la barra de menú
+// global, por ejemplo) encuentran el proceso por _NET_WM_PID, que tiene que ser
+// el pid del host. getpid() da el del namespace de PID de Darling, así que se
+// lee del primer campo de NSpid en el /proc del host. Si eso falla, la
+// propiedad no se pone: mejor ninguna que un pid equivocado.
+static pid_t hostPid(void) {
+    FILE *f = fopen("/Volumes/SystemRoot/proc/self/status", "r");
+    if (f == NULL)
+        return 0;
+
+    char line[256];
+    long pid = 0;
+    while (fgets(line, sizeof(line), f) != NULL) {
+        if (strncmp(line, "NSpid:", 6) == 0) {
+            pid = strtol(line + 6, NULL, 10);
+            break;
+        }
+    }
+    fclose(f);
+    return (pid_t) pid;
+}
+
+// Pone _NET_WM_PID y WM_CLIENT_MACHINE. Darling conserva el hostname del host
+// en su namespace UTS, así que gethostname() coincide con el que ve el gestor.
+- (void) setClientIdentity {
+    char hostname[256];
+    if (gethostname(hostname, sizeof(hostname)) == 0) {
+        hostname[sizeof(hostname) - 1] = '\0';
+        char *list[] = {hostname};
+        XTextProperty text;
+        if (XStringListToTextProperty(list, 1, &text)) {
+            XSetWMClientMachine(_display, _window, &text);
+            XFree(text.value);
+        }
+    }
+
+    pid_t pid = hostPid();
+    if (pid > 0) {
+        long value = pid;
+        XChangeProperty(_display, _window,
+                        XInternAtom(_display, "_NET_WM_PID", False),
+                        XA_CARDINAL, 32, PropModeReplace,
+                        (const unsigned char *) &value, 1);
+    }
+}
+
+// Fork: le pide al gestor de ventanas que active la ventana (foco y arriba),
+// según EWMH. Con solo subirla, _NET_ACTIVE_WINDOW no cambia, y la barra de
+// menú global del escritorio sigue a la ventana activa.
+- (void) requestActivation {
+    XEvent event;
+    memset(&event, 0, sizeof(event));
+    event.xclient.type = ClientMessage;
+    event.xclient.window = _window;
+    event.xclient.message_type =
+            XInternAtom(_display, "_NET_ACTIVE_WINDOW", False);
+    event.xclient.format = 32;
+    event.xclient.data.l[0] = 1; // origen: una aplicación normal
+    event.xclient.data.l[1] = CurrentTime;
+    event.xclient.data.l[2] = None;
+
+    XSendEvent(_display, DefaultRootWindow(_display), False,
+               SubstructureRedirectMask | SubstructureNotifyMask, &event);
+    XFlush(_display);
 }
 
 - (void) ensureMapped {
@@ -543,6 +614,7 @@ static NSData *makeWindowIcon() {
 - (void) makeKey {
     [self ensureMapped];
     XRaiseWindow(_display, _window);
+    [self requestActivation];
 }
 
 - (void) makeMain {

@@ -925,8 +925,22 @@ NSApplication *NSApp = nil;
     [_windows makeObjectsPerformSelector: @selector(update)];
 }
 
+// Fork: activar la app es activar su ventana key (o la main, o la primera
+// visible); el backend X11 se lo pide al gestor de ventanas. Sin esto la
+// ventana nunca quedaba activa y la barra de menú global no la seguía.
 - (void) activateIgnoringOtherApps: (BOOL) flag {
-    NSUnimplementedMethod();
+    NSWindow *window = [self keyWindow];
+    if (window == nil)
+        window = [self mainWindow];
+    if (window == nil) {
+        for (NSWindow *candidate in _windows) {
+            if ([candidate isVisible] && [candidate canBecomeKeyWindow]) {
+                window = candidate;
+                break;
+            }
+        }
+    }
+    [window makeKeyAndOrderFront: self];
 }
 
 - (void) deactivate {
