@@ -31,13 +31,19 @@
 
 // Las rutas elegidas, como las ve Darling (/Users/…, /Volumes/…), o nil si se
 // canceló o no se pudo preguntar.
+// prompt va como el texto del botón (accept_label) y types (extensiones) como
+// el filtro del selector.
 + (NSArray *) openWithTitle: (NSString *) title
+                     prompt: (NSString *) prompt
+                      types: (NSArray *) types
                   directory: (NSString *) directory
                    multiple: (BOOL) multiple
                 directories: (BOOL) directories
                      parent: (Window) parent;
 
 + (NSString *) saveWithTitle: (NSString *) title
+                      prompt: (NSString *) prompt
+                       types: (NSArray *) types
                    directory: (NSString *) directory
                         name: (NSString *) name
                       parent: (Window) parent;

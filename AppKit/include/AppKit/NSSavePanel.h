@@ -97,6 +97,18 @@ enum {
                  didEndSelector: (SEL) didEndSelector
                     contextInfo: (void *) contextInfo;
 
+// Fork: 10.x y macOS 11.
+@property(copy) NSArray *allowedContentTypes;
+@property(copy) NSString *nameFieldLabel;
+@property BOOL canSelectHiddenExtension;
+@property(getter=isExtensionHidden) BOOL extensionHidden;
+@property BOOL showsTagField;
+@property(copy) NSArray *tagNames;
+@property(getter=isAccessoryViewDisclosed) BOOL accessoryViewDisclosed;
+@property BOOL canCreateDirectories;
+@property BOOL allowsOtherFileTypes;
+- (NSWindow *) _sheetWindow;
+
 - (IBAction) _selectFile: (id) sender;
 - (IBAction) _cancel: (id) sender;
 @end

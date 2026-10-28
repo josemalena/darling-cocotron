@@ -19,6 +19,7 @@ IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import <AppKit/NSApplication.h>
+#import <objc/runtime.h>
 #import <AppKit/NSDisplay.h>
 #import <AppKit/NSRaise.h>
 #import <AppKit/NSSavePanel.h>
@@ -133,10 +134,14 @@ static NSSavePanel *_newPanel = nil;
 }
 
 // Fork: como hoja de la ventana; el selector del sistema sale encima de ella.
+// La madre queda anotada para que el portal la use de padre (si no, toma la
+// ventana key, que puede ser otra).
 - (void) beginSheetModalForWindow: (NSWindow *) window
                 completionHandler: (void (^)(NSModalResponse result)) handler
 {
+    [self _setPanelOption: window forKey: @"sheetWindow"];
     [self beginWithCompletionHandler: handler];
+    [self _setPanelOption: nil forKey: @"sheetWindow"];
 }
 
 - (NSInteger) runModalForDirectory: (NSString *) directory
@@ -255,7 +260,12 @@ static NSSavePanel *_newPanel = nil;
 }
 
 - (void) setCanCreateDirectories: (BOOL) value {
-    NSUnimplementedMethod();
+    [self _setPanelOption: [NSNumber numberWithBool: value] forKey: @"canCreateDirectories"];
+}
+
+- (BOOL) canCreateDirectories {
+    id valor = [self _panelOptionForKey: @"canCreateDirectories"];
+    return valor ? [valor boolValue] : YES;
 }
 
 - (void) setAllowedFileTypes: (NSArray *) value {
@@ -268,7 +278,11 @@ static NSSavePanel *_newPanel = nil;
 }
 
 - (void) setAllowsOtherFileTypes: (BOOL) value {
-    NSUnimplementedMethod();
+    [self _setPanelOption: [NSNumber numberWithBool: value] forKey: @"allowsOtherFileTypes"];
+}
+
+- (BOOL) allowsOtherFileTypes {
+    return [[self _panelOptionForKey: @"allowsOtherFileTypes"] boolValue];
 }
 
 - (void) beginSheetForDirectory: (NSString *) path
@@ -334,6 +348,103 @@ static NSSavePanel *_newPanel = nil;
                           withObject: nil
                        waitUntilDone: YES];
     [pool release];
+}
+
+// Fork: lo de 10.x que no tiene ivar en Cocotron se guarda como objeto
+// asociado. El selector de Fynder no tiene vista accesoria ni etiquetas, así
+// que esas solo se guardan.
+static char NSSavePanelOpciones;
+
+- (NSMutableDictionary *) _panelOptions {
+    NSMutableDictionary *opciones = objc_getAssociatedObject(self, &NSSavePanelOpciones);
+    if (opciones == nil) {
+        opciones = [NSMutableDictionary dictionary];
+        objc_setAssociatedObject(self, &NSSavePanelOpciones, opciones, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return opciones;
+}
+
+- (void) _setPanelOption: (id) value forKey: (NSString *) key {
+    if (value == nil)
+        [[self _panelOptions] removeObjectForKey: key];
+    else
+        [[self _panelOptions] setObject: value forKey: key];
+}
+
+- (id) _panelOptionForKey: (NSString *) key {
+    return [[self _panelOptions] objectForKey: key];
+}
+
+- (NSWindow *) _sheetWindow {
+    return [self _panelOptionForKey: @"sheetWindow"];
+}
+
+// allowedContentTypes son UTType (macOS 11): al selector le llegan como
+// extensiones, igual que allowedFileTypes.
+- (void) setAllowedContentTypes: (NSArray *) types {
+    [self _setPanelOption: [[types copy] autorelease] forKey: @"allowedContentTypes"];
+    NSMutableArray *extensiones = [NSMutableArray array];
+    for (id tipo in types) {
+        NSDictionary *tags = [tipo respondsToSelector: @selector(tags)] ? [tipo tags] : nil;
+        NSArray *todas = [tags objectForKey: @"public.filename-extension"];
+        if ([todas count])
+            [extensiones addObjectsFromArray: todas];
+        else if ([tipo respondsToSelector: @selector(identifier)])
+            [extensiones addObject: [tipo identifier]];
+    }
+    [self setAllowedFileTypes: [extensiones count] ? extensiones : nil];
+}
+
+- (NSArray *) allowedContentTypes {
+    return [self _panelOptionForKey: @"allowedContentTypes"] ?: [NSArray array];
+}
+
+- (void) setNameFieldLabel: (NSString *) label {
+    [self _setPanelOption: [[label copy] autorelease] forKey: @"nameFieldLabel"];
+}
+
+- (NSString *) nameFieldLabel {
+    return [self _panelOptionForKey: @"nameFieldLabel"] ?: @"Save As:";
+}
+
+- (void) setCanSelectHiddenExtension: (BOOL) value {
+    [self _setPanelOption: [NSNumber numberWithBool: value] forKey: @"canSelectHiddenExtension"];
+}
+
+- (BOOL) canSelectHiddenExtension {
+    return [[self _panelOptionForKey: @"canSelectHiddenExtension"] boolValue];
+}
+
+- (void) setExtensionHidden: (BOOL) value {
+    [self _setPanelOption: [NSNumber numberWithBool: value] forKey: @"extensionHidden"];
+}
+
+- (BOOL) isExtensionHidden {
+    return [[self _panelOptionForKey: @"extensionHidden"] boolValue];
+}
+
+- (void) setShowsTagField: (BOOL) value {
+    [self _setPanelOption: [NSNumber numberWithBool: value] forKey: @"showsTagField"];
+}
+
+- (BOOL) showsTagField {
+    return [[self _panelOptionForKey: @"showsTagField"] boolValue];
+}
+
+- (void) setTagNames: (NSArray *) names {
+    [self _setPanelOption: [[names copy] autorelease] forKey: @"tagNames"];
+}
+
+- (NSArray *) tagNames {
+    return [self _panelOptionForKey: @"tagNames"];
+}
+
+- (void) setAccessoryViewDisclosed: (BOOL) value {
+    [self _setPanelOption: [NSNumber numberWithBool: value] forKey: @"accessoryViewDisclosed"];
+}
+
+- (BOOL) isAccessoryViewDisclosed {
+    return [[self _panelOptionForKey: @"accessoryViewDisclosed"] boolValue];
 }
 
 @end

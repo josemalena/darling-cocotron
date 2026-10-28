@@ -925,8 +925,10 @@ static NSDictionary *modeInfoToDictionary(const XRRModeInfo *mi, int depth) {
     return [panelClass isSubclassOfClass: [NSSavePanel class]] && [X11FileChooser isAvailable];
 }
 
-static Window panelParentWindow(void) {
-    NSWindow *window = [NSApp keyWindow] ?: [NSApp mainWindow];
+// La madre de la hoja si el panel salió con beginSheetModalForWindow:; si no,
+// la ventana key o la principal.
+static Window panelParentWindow(NSSavePanel *panel) {
+    NSWindow *window = [panel _sheetWindow] ?: [NSApp keyWindow] ?: [NSApp mainWindow];
     id platform = [window platformWindow];
     return [platform respondsToSelector: @selector(windowHandle)] ? [platform windowHandle] : None;
 }
@@ -939,9 +941,11 @@ static Window panelParentWindow(void) {
     if (![name length])
         name = [file lastPathComponent];
     NSString *path = [X11FileChooser saveWithTitle: [savePanel title]
+                                            prompt: [savePanel prompt]
+                                             types: [savePanel allowedFileTypes]
                                          directory: directory
                                               name: name
-                                            parent: panelParentWindow()];
+                                            parent: panelParentWindow(savePanel)];
     if (path == nil)
         return NSCancelButton;
     [savePanel _setFilename: path];
@@ -954,11 +958,13 @@ static Window panelParentWindow(void) {
                        types: (NSArray *) types
 {
     NSArray *paths = [X11FileChooser openWithTitle: [openPanel title]
+                                            prompt: [openPanel prompt]
+                                             types: [types count] ? types : [openPanel allowedFileTypes]
                                          directory: directory
                                           multiple: [openPanel allowsMultipleSelection]
                                        directories: [openPanel canChooseDirectories] &&
                                                     ![openPanel canChooseFiles]
-                                            parent: panelParentWindow()];
+                                            parent: panelParentWindow(openPanel)];
     if (paths == nil)
         return NSCancelButton;
     [openPanel _setFilenames: paths];

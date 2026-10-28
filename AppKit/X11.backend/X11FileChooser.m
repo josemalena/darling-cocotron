@@ -69,6 +69,7 @@ enum { DBUS_BUS_SESSION = 0 };
 #define DBUS_TYPE_OBJECT_PATH ((int) 'o')
 #define DBUS_TYPE_ARRAY ((int) 'a')
 #define DBUS_TYPE_VARIANT ((int) 'v')
+#define DBUS_TYPE_STRUCT ((int) 'r')
 #define DBUS_TYPE_DICT_ENTRY ((int) 'e')
 
 extern void dbus_error_init(DBusError *error);
@@ -206,6 +207,42 @@ static void addPathOption(DBusMessageIter *dict, const char *key, NSString *path
     closeEntry(dict, &entry, &variant);
 }
 
+// filters (a(sa(us))) y current_filter ((sa(us))): un solo filtro con los
+// tipos permitidos, como «*.rtf» (0 = patrón glob). Sin tipos no va nada y el
+// selector muestra todo.
+static void appendFilter(DBusMessageIter *iter, NSString *name, NSArray *types) {
+    DBusMessageIter filter, patterns, pattern;
+    dbus_message_iter_open_container(iter, DBUS_TYPE_STRUCT, NULL, &filter);
+    appendString(&filter, name);
+    dbus_message_iter_open_container(&filter, DBUS_TYPE_ARRAY, "(us)", &patterns);
+    for (NSString *type in types) {
+        uint32_t glob = 0;
+        dbus_message_iter_open_container(&patterns, DBUS_TYPE_STRUCT, NULL, &pattern);
+        dbus_message_iter_append_basic(&pattern, DBUS_TYPE_UINT32, &glob);
+        appendString(&pattern, [type containsString: @"."] && ![type hasPrefix: @"*"] ? type
+                                                                                : [@"*." stringByAppendingString: type]);
+        dbus_message_iter_close_container(&patterns, &pattern);
+    }
+    dbus_message_iter_close_container(&filter, &patterns);
+    dbus_message_iter_close_container(iter, &filter);
+}
+
+static void addFilterOptions(DBusMessageIter *dict, NSArray *types) {
+    if ([types count] == 0)
+        return;
+    NSString *name = [types componentsJoinedByString: @", "];
+    DBusMessageIter entry, variant, list;
+    openEntry(dict, &entry, &variant, "filters", "a(sa(us))");
+    dbus_message_iter_open_container(&variant, DBUS_TYPE_ARRAY, "(sa(us))", &list);
+    appendFilter(&list, name, types);
+    dbus_message_iter_close_container(&variant, &list);
+    closeEntry(dict, &entry, &variant);
+
+    openEntry(dict, &entry, &variant, "current_filter", "(sa(us))");
+    appendFilter(&variant, name, types);
+    closeEntry(dict, &entry, &variant);
+}
+
 // Las URIs de results["uris"], ya como rutas de Darling.
 static NSArray *pathsFromResults(DBusMessageIter *results) {
     NSMutableArray *paths = [NSMutableArray array];
@@ -325,6 +362,8 @@ static NSArray *askPortal(const char *method, NSString *title, Window parent,
 }
 
 + (NSArray *) openWithTitle: (NSString *) title
+                     prompt: (NSString *) prompt
+                      types: (NSArray *) types
                   directory: (NSString *) directory
                    multiple: (BOOL) multiple
                 directories: (BOOL) directories
@@ -334,18 +373,27 @@ static NSArray *askPortal(const char *method, NSString *title, Window parent,
     return askPortal("OpenFile", title, parent, ^(DBusMessageIter *dict) {
         addBoolOption(dict, "multiple", multiple);
         addBoolOption(dict, "directory", directories);
+        if ([prompt length])
+            addStringOption(dict, "accept_label", prompt);
+        if (!directories)
+            addFilterOptions(dict, types);
         if (folder != nil)
             addPathOption(dict, "current_folder", folder);
     });
 }
 
 + (NSString *) saveWithTitle: (NSString *) title
+                      prompt: (NSString *) prompt
+                       types: (NSArray *) types
                    directory: (NSString *) directory
                         name: (NSString *) name
                       parent: (Window) parent
 {
     NSString *folder = hostPathForDarlingPath(directory);
     NSArray *paths = askPortal("SaveFile", title, parent, ^(DBusMessageIter *dict) {
+        if ([prompt length])
+            addStringOption(dict, "accept_label", prompt);
+        addFilterOptions(dict, types);
         if ([name length])
             addStringOption(dict, "current_name", name);
         if (folder != nil)
