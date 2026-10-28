@@ -348,6 +348,8 @@ static BOOL _allowsAutomaticWindowTabbing;
     _savedFrame = _frame;
 
     _level = NSNormalWindowLevel;
+    // Fork: sin esto alphaValue daba 0 en toda ventana; en AppKit empieza en 1.
+    _alphaValue = 1.0;
     _minSize = NSZeroSize;
     // "The default maximum size of a window is {FLT_MAX, FLT_MAX}"
     _maxSize = NSMakeSize(FLT_MAX, FLT_MAX);
