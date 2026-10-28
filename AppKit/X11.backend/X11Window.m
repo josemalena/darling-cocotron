@@ -410,6 +410,15 @@ static pid_t hostPid(void) {
 // según EWMH. Con solo subirla, _NET_ACTIVE_WINDOW no cambia, y la barra de
 // menú global del escritorio sigue a la ventana activa.
 - (void) requestActivation {
+    // Si ya tiene el foco no se pide de nuevo: el gestor contesta con otra
+    // pareja FocusOut/FocusIn, que vuelve a activar la ventana, y con dos apps
+    // abiertas el foco rebotaba sin parar (TextEdit y Calculator, 27-10-2026).
+    Window focused = None;
+    int revert;
+    XGetInputFocus(_display, &focused, &revert);
+    if (focused == _window)
+        return;
+
     XEvent event;
     memset(&event, 0, sizeof(event));
     event.xclient.type = ClientMessage;

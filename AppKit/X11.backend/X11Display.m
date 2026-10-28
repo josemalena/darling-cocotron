@@ -1241,6 +1241,11 @@ static NSDictionary *modeInfoToDictionary(const XRRModeInfo *mi, int depth) {
         break;
 
     case FocusIn:
+        // Fork: los del inicio de una captura de teclado del gestor (Alt+Tab,
+        // sus menús) y los del puntero no cambian la ventana activa. Los de
+        // NotifyUngrab sí se procesan: puede ser el foco que vuelve.
+        if (ev->xfocus.mode == NotifyGrab || ev->xfocus.detail == NotifyPointer)
+            break;
         NSLog(@"FocusIn");
         if ([delegate attachedSheet]) {
             [[delegate attachedSheet] makeKeyAndOrderFront: delegate];
@@ -1258,6 +1263,8 @@ static NSDictionary *modeInfoToDictionary(const XRRModeInfo *mi, int depth) {
         break;
 
     case FocusOut:
+        if (ev->xfocus.mode == NotifyGrab || ev->xfocus.detail == NotifyPointer)
+            break;
         NSLog(@"FocusOut");
         [delegate platformWindowDeactivated: window
                     checkForAppDeactivation: NO];
