@@ -639,6 +639,96 @@ static char NSObjectAccessibilityDescriptionKey;
                              description, OBJC_ASSOCIATION_COPY);
 }
 
+// Las demás propiedades de texto de 10.10 (rol, etiqueta, identificador,
+// título y ayuda) se guardan igual, en un diccionario asociado.
+static char NSObjectAccessibilityPropertiesKey;
+
+static NSMutableDictionary *accessibilityProperties(id object) {
+    NSMutableDictionary *d = objc_getAssociatedObject(object, &NSObjectAccessibilityPropertiesKey);
+    if (d == nil) {
+        d = [NSMutableDictionary dictionary];
+        objc_setAssociatedObject(object, &NSObjectAccessibilityPropertiesKey, d, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return d;
+}
+
+static void setAccessibilityProperty(id object, NSString *key, id value) {
+    if (value == nil)
+        [accessibilityProperties(object) removeObjectForKey: key];
+    else
+        [accessibilityProperties(object) setObject: [[value copy] autorelease] forKey: key];
+}
+
+// El rol que AppKit da por omisión a los controles comunes; las demás vistas,
+// ninguno (como un NSView sin configurar).
+static NSString *defaultAccessibilityRole(id object) {
+    static const struct { const char *clase; NSString *rol; } roles[] = {
+        { "NSPopUpButton", @"AXPopUpButton" },
+        { "NSSegmentedControl", @"AXRadioGroup" },
+        { "NSButton", @"AXButton" },
+        { "NSSecureTextField", @"AXTextField" },
+        { "NSSearchField", @"AXTextField" },
+        { "NSSlider", @"AXSlider" },
+        { "NSScroller", @"AXScrollBar" },
+        { "NSScrollView", @"AXScrollArea" },
+        { "NSTableView", @"AXTable" },
+        { "NSOutlineView", @"AXOutline" },
+        { "NSImageView", @"AXImage" },
+        { "NSProgressIndicator", @"AXProgressIndicator" },
+        { "NSTextView", @"AXTextArea" },
+        { "NSWindow", @"AXWindow" },
+    };
+    for (size_t i = 0; i < sizeof(roles) / sizeof(roles[0]); i++) {
+        Class c = objc_getClass(roles[i].clase);
+        if (c != Nil && [object isKindOfClass: c])
+            return roles[i].rol;
+    }
+    Class campo = objc_getClass("NSTextField");
+    if (campo != Nil && [object isKindOfClass: campo])
+        return [object isEditable] ? @"AXTextField" : @"AXStaticText";
+    return nil;
+}
+
+- (NSString *) accessibilityRole {
+    return [accessibilityProperties(self) objectForKey: @"role"] ?: defaultAccessibilityRole(self);
+}
+
+- (void) setAccessibilityRole: (NSString *) role {
+    setAccessibilityProperty(self, @"role", role);
+}
+
+- (NSString *) accessibilityLabel {
+    return [accessibilityProperties(self) objectForKey: @"label"];
+}
+
+- (void) setAccessibilityLabel: (NSString *) label {
+    setAccessibilityProperty(self, @"label", label);
+}
+
+- (NSString *) accessibilityIdentifier {
+    return [accessibilityProperties(self) objectForKey: @"identifier"] ?: @"";
+}
+
+- (void) setAccessibilityIdentifier: (NSString *) identifier {
+    setAccessibilityProperty(self, @"identifier", identifier);
+}
+
+- (NSString *) accessibilityTitle {
+    return [accessibilityProperties(self) objectForKey: @"title"];
+}
+
+- (void) setAccessibilityTitle: (NSString *) title {
+    setAccessibilityProperty(self, @"title", title);
+}
+
+- (NSString *) accessibilityHelp {
+    return [accessibilityProperties(self) objectForKey: @"help"];
+}
+
+- (void) setAccessibilityHelp: (NSString *) help {
+    setAccessibilityProperty(self, @"help", help);
+}
+
 - (BOOL) accessibilitySetOverrideValue: (id) value forAttribute: (NSString *) attribute {
     if ([attribute isEqualToString: NSAccessibilityDescriptionAttribute])
         [self setAccessibilityDescription: value];
