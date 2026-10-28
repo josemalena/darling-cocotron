@@ -70,6 +70,29 @@
     return ret;
 }
 
+// La imagen dibujada a size×size en ARGB, agregada en el formato de
+// _NET_WM_ICON: ancho, alto y un long por píxel.
+static void appendWindowIcon(NSMutableData *res, O2Image *image, NSUInteger size,
+                             O2ColorSpace *colorSpace) {
+    O2BitmapContext *context = (O2BitmapContext *) O2BitmapContextCreate(
+            NULL, size, size, 8, size * 4, colorSpace,
+            kO2ImageAlphaPremultipliedFirst | kO2BitmapByteOrder32Host);
+    [context drawImage: image inRect: O2RectMake(0, 0, size, size)];
+    int *imageData = O2BitmapContextGetData(context);
+
+    NSMutableData *data = [NSMutableData dataWithLength: size * size * sizeof(long)];
+    long *dataPtr = (long *) [data mutableBytes];
+    for (NSUInteger i = 0; i < size * size; i++)
+        dataPtr[i] = imageData[i];
+
+    struct {
+        long w, h;
+    } header = {size, size};
+    [res appendBytes: &header length: sizeof(header)];
+    [res appendData: data];
+    [context release];
+}
+
 static NSData *makeWindowIcon() {
     static NSMutableData *res;
 
@@ -98,48 +121,32 @@ static NSData *makeWindowIcon() {
     res = [[NSMutableData alloc] initWithCapacity: 32 * 32 * 4 + 2];
     O2ColorSpace *colorSpace = O2ColorSpaceCreateDeviceRGB();
 
-    // Go over the images, turning them into the required format
-    // and appending them to res.
+    // Fork: una entrada por tamaño, de hasta 256 px (con las PNG del .icns
+    // llegan hasta 1024, que en _NET_WM_ICON, un long por píxel, son 8 MB), y
+    // los tamaños que piden el Dock, ⌘Tab y Force Quit (16, 32, 48, 128 y
+    // 256) escalados de la más grande si el .icns no los trae.
+    BOOL hasSize[257] = {NO};
+    O2Image *largest = nil;
     for (NSUInteger i = 0; i < [imageSource count]; i++) {
-
         O2Image *image = [imageSource createImageAtIndex: i options: nil];
         NSUInteger width = O2ImageGetWidth(image);
         NSUInteger height = O2ImageGetHeight(image);
-
-        // Fork: con las entradas PNG del .icns llegan hasta 1024 px, que en
-        // _NET_WM_ICON (un long por píxel) son 8 MB. Hasta 256 px alcanza
-        // para el Dock y el conmutador de ventanas.
-        if (width > 256 || height > 256) {
-            [image release];
-            continue;
+        if (width == height && width > 0 && width <= 256 && !hasSize[width]) {
+            appendWindowIcon(res, image, width, colorSpace);
+            hasSize[width] = YES;
+            if (largest == nil || width > O2ImageGetWidth(largest)) {
+                [largest release];
+                largest = [image retain];
+            }
         }
-
-        // Render the image in ARGB.
-        O2BitmapContext *context = (O2BitmapContext *) O2BitmapContextCreate(
-                NULL, width, height, 8, width * 4, colorSpace,
-                kO2ImageAlphaPremultipliedFirst | kO2BitmapByteOrder32Host);
-
-        [context drawImage: image inRect: O2RectMake(0, 0, width, height)];
-        int *imageData = O2BitmapContextGetData(context);
-
-        // Convert to the format accepted by Xlib.
-        NSMutableData *data =
-                [NSMutableData dataWithLength: width * height * sizeof(long)];
-        long *dataPtr = (long *) [data mutableBytes];
-        int count = width * height;
-        for (int i = 0; i < count; i++) {
-            dataPtr[i] = imageData[i];
-        }
-
-        struct {
-            long w, h;
-        } size = {width, height};
-        [res appendBytes: &size length: sizeof(size)];
-        [res appendData: data];
-
-        [context release];
         [image release];
     }
+    static const NSUInteger wanted[] = {16, 32, 48, 128, 256};
+    for (int k = 0; k < 5 && largest != nil; k++) {
+        if (!hasSize[wanted[k]] && O2ImageGetWidth(largest) >= wanted[k])
+            appendWindowIcon(res, largest, wanted[k], colorSpace);
+    }
+    [largest release];
 
     [colorSpace release];
     [imageSource release];
@@ -238,6 +245,20 @@ static NSData *makeWindowIcon() {
     XClassHint classHint = {.res_name = (char *) [processName UTF8String],
                             .res_class = (char *) [windowClass UTF8String]};
     XSetClassHint(_display, _window, &classHint);
+
+    // Fork: el nombre de la app (no el título de la ventana), para el Dock,
+    // ⌘Tab y Force Quit de mint-macos cuando no hay un .desktop que lo dé:
+    // CFBundleDisplayName, si no CFBundleName, si no el ejecutable (Planner y
+    // Dev-Dock, 27-10-2026).
+    NSString *appName = [[NSBundle mainBundle] objectForInfoDictionaryKey: @"CFBundleDisplayName"];
+    if (![appName length])
+        appName = [[NSBundle mainBundle] objectForInfoDictionaryKey: @"CFBundleName"];
+    if (![appName length])
+        appName = processName;
+    const char *appNameUTF8 = [appName UTF8String];
+    XChangeProperty(_display, _window, XInternAtom(_display, "_DARLING_APP_NAME", False),
+                    XInternAtom(_display, "UTF8_STRING", False), 8, PropModeReplace,
+                    (const unsigned char *) appNameUTF8, (int) strlen(appNameUTF8));
 
     [self setClientIdentity];
 
