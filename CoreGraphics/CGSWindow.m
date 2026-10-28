@@ -107,6 +107,15 @@ CFArrayRef __nullable CGWindowListCreate(CGWindowListOption option, CGWindowID r
     return nil;
 }
 
+// Fork: sin esto las apps que lo llaman se caen al enlazar (dyld lo busca en
+// CoreGraphics). Las ventanas de AppKit van por el backend X11 y no pasan por
+// CGS, así que no hay lista que dar: un arreglo vacío, como un servidor sin
+// ventanas visibles para este proceso.
+CFArrayRef __nullable CGWindowListCopyWindowInfo(CGWindowListOption option, CGWindowID relativeToWindow)
+{
+    return CFArrayCreate(kCFAllocatorDefault, NULL, 0, &kCFTypeArrayCallBacks);
+}
+
 CGImageRef __nullable CGWindowListCreateImage(CGRect screenBounds,
                                               CGWindowListOption listOption,
                                               CGWindowID windowID,
