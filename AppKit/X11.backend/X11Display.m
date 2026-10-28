@@ -553,7 +553,11 @@ static NSDictionary *modeInfoToDictionary(const XRRModeInfo *mi, int depth) {
     return nil;
 }
 
+// Fork: los colores medidos en Monterey (claro y oscuro) los resuelve AppKit
+// (NSColor.subproj/NSSystemColors.m) antes de llegar aquí; esto queda para los
+// nombres sin medir.
 - (NSColor *) colorWithName: (NSString *) colorName {
+
     if ([colorName isEqual: @"controlColor"])
         return [NSColor colorWithCalibratedWhite: 0.93 alpha: 1.0];
     if ([colorName isEqual: @"disabledControlTextColor"])

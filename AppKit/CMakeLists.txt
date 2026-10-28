@@ -459,6 +459,9 @@ set(AppKit_sources
 	NSScrubberItemView.m
 	NSUserInterfaceItemIdentification.m
 
+	# Fork: colores del sistema medidos en Monterey, claro y oscuro
+	NSColor.subproj/NSSystemColors.m
+
 	# Fork: Assets.car (CarReader.c es C puro, se puede probar en Linux)
 	NSAssetCatalog.subproj/NSAssetCatalog.m
 	NSAssetCatalog.subproj/CarReader.c

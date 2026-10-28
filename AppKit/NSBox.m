@@ -319,6 +319,11 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     if ([self isTransparent])
         return;
 
+    // Fork: como en AppKit, una caja sin borde no pinta fondo ni relleno, solo
+    // su contenido (Calculator arma así el display y el teclado).
+    if (_borderType == NSNoBorder && _boxType != NSBoxSeparator)
+        return;
+
     switch (_titlePosition) {
 
     case NSNoTitle:

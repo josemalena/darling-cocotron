@@ -1254,6 +1254,38 @@ static NSSize scaledImageSizeInFrameSize(NSSize imageSize, NSSize frameSize,
     }
 }
 
+// Fork: como en AppKit, lo que el título atribuido no trae (color, fuente,
+// párrafo) sale del botón: controlTextColor, su fuente y su alineación.
+// Calculator pone «+/−» así, sin color ni párrafo, y salía negro y a la
+// izquierda en vez de blanco y centrado.
+- (NSAttributedString *) _titleWithDefaultAttributes: (NSAttributedString *) title {
+    NSUInteger length = [title length];
+    if (length == 0)
+        return title;
+    NSMutableAttributedString *result = [[title mutableCopy] autorelease];
+    NSColor *color = [self isEnabled] ? [NSColor controlTextColor]
+                                      : [NSColor disabledControlTextColor];
+    NSMutableParagraphStyle *paragraph =
+            [[[NSParagraphStyle defaultParagraphStyle] mutableCopy] autorelease];
+    [paragraph setAlignment: _textAlignment];
+    [paragraph setLineBreakMode: _lineBreakMode];
+    NSDictionary *defaults = @{
+        NSForegroundColorAttributeName : color,
+        NSParagraphStyleAttributeName : paragraph,
+    };
+    NSFont *font = [self font];
+    NSRange range;
+    for (NSUInteger i = 0; i < length; i = NSMaxRange(range)) {
+        NSDictionary *attributes = [title attributesAtIndex: i effectiveRange: &range];
+        for (NSString *key in defaults)
+            if ([attributes objectForKey: key] == nil)
+                [result addAttribute: key value: [defaults objectForKey: key] range: range];
+        if (font != nil && [attributes objectForKey: NSFontAttributeName] == nil)
+            [result addAttribute: NSFontAttributeName value: font range: range];
+    }
+    return result;
+}
+
 - (void) drawInteriorWithFrame: (NSRect) frame inView: (NSView *) controlView {
     /* This method gets the original button frame. We have to compensate for
        borders. There is some duplication of rect calculation which can be split
@@ -1276,7 +1308,8 @@ static NSSize scaledImageSizeInFrameSize(NSSize imageSize, NSSize frameSize,
         frame = NSInsetRect(frame, 2, 2);
     }
 
-    NSAttributedString *title = [self titleForHighlight];
+    NSAttributedString *title =
+            [self _titleWithDefaultAttributes: [self titleForHighlight]];
     NSImage *image = [self imageForHighlight];
     BOOL enabled = [self isEnabled] ? YES : ![self imageDimsWhenDisabled];
     BOOL mixed = ([self state] == NSMixedState) ? YES : NO;

@@ -1,7 +1,7 @@
 /*
  This file is part of Darling.
 
- Copyright (C) 2019 Lubos Dolezel
+ Copyright (C) 2026 Darling developers
 
  Darling is free software: you can redistribute it and/or modify
  it under the terms of the GNU General Public License as published by
@@ -18,6 +18,58 @@
 */
 
 #import <AppKit/NSView.h>
+#import <AppKit/NSCell.h>
 
-@interface NSVisualEffectView : NSView
+@class NSImage;
+
+typedef NS_ENUM(NSInteger, NSVisualEffectMaterial) {
+    NSVisualEffectMaterialAppearanceBased = 0,
+    NSVisualEffectMaterialLight = 1,
+    NSVisualEffectMaterialDark = 2,
+    NSVisualEffectMaterialTitlebar = 3,
+    NSVisualEffectMaterialSelection = 4,
+    NSVisualEffectMaterialMenu = 5,
+    NSVisualEffectMaterialPopover = 6,
+    NSVisualEffectMaterialSidebar = 7,
+    NSVisualEffectMaterialMediumLight = 8,
+    NSVisualEffectMaterialUltraDark = 9,
+    NSVisualEffectMaterialHeaderView = 10,
+    NSVisualEffectMaterialSheet = 11,
+    NSVisualEffectMaterialWindowBackground = 12,
+    NSVisualEffectMaterialHUDWindow = 13,
+    NSVisualEffectMaterialFullScreenUI = 15,
+    NSVisualEffectMaterialToolTip = 17,
+    NSVisualEffectMaterialContentBackground = 18,
+    NSVisualEffectMaterialUnderWindowBackground = 21,
+    NSVisualEffectMaterialUnderPageBackground = 22,
+};
+
+typedef NS_ENUM(NSInteger, NSVisualEffectBlendingMode) {
+    NSVisualEffectBlendingModeBehindWindow = 0,
+    NSVisualEffectBlendingModeWithinWindow = 1,
+};
+
+typedef NS_ENUM(NSInteger, NSVisualEffectState) {
+    NSVisualEffectStateFollowsWindowActiveState = 0,
+    NSVisualEffectStateActive = 1,
+    NSVisualEffectStateInactive = 2,
+};
+
+// Fork: sin desenfoque (X11 no lo da); se pinta el color sólido que el
+// material tiene en promedio, según la apariencia.
+@interface NSVisualEffectView : NSView {
+    NSVisualEffectMaterial _material;
+    NSVisualEffectBlendingMode _blendingMode;
+    NSVisualEffectState _state;
+    BOOL _emphasized;
+    NSImage *_maskImage;
+}
+
+@property NSVisualEffectMaterial material;
+@property NSVisualEffectBlendingMode blendingMode;
+@property NSVisualEffectState state;
+@property(getter=isEmphasized) BOOL emphasized;
+@property(retain) NSImage *maskImage;
+@property(readonly) NSBackgroundStyle interiorBackgroundStyle;
+
 @end

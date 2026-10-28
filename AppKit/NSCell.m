@@ -76,7 +76,10 @@ typedef NS_OPTIONS(unsigned int, NSCellAppleFlags2) {
     NSCellAppleFlag2RichText              = 1u << 30,
     NSCellAppleFlag2Reserved1             = 1u << 29,
     //NSCellAppleFlag2ImportsGraph          = 1u << 28, // clearly wrong, since this would overlap with TextAlignmentMask
-    NSCellAppleFlag2TextAlignmentShift    = 16,
+    // Fork: la alineación va en los bits 26 a 28 (como la lee GNUstep:
+    // (flags2 & 0x1C000000) >> 26). En 16 se pisaba con el tamaño del control
+    // y los botones de Calculator (0x08000000, centro) salían a la izquierda.
+    NSCellAppleFlag2TextAlignmentShift    = 26,
     NSCellAppleFlag2TextAlignmentMask     = 0x07u << NSCellAppleFlag2TextAlignmentShift,
     NSCellAppleFlag2RefusesFirstResponder = 1u << 25,
     NSCellAppleFlag2AllowsMixedState      = 1u << 24,

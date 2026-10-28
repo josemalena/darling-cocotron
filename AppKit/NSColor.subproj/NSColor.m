@@ -717,11 +717,25 @@ NSNotificationName const NSSystemColorsDidChangeNotification = @"NSSystemColorsD
                           blue: (CGFloat) blue
                          alpha: (CGFloat) alpha
 {
+    // Fork: antes iba como NSNamedColorSpace (el de los colores de catálogo),
+    // que solo se convierte a DeviceRGB: pasado a CalibratedRGB daba nil y el
+    // texto salía negro. CalibratedRGB es lo más cercano a sRGB que hay aquí.
     return [NSColor_CGColor colorWithRed: red
                                    green: green
                                     blue: blue
                                    alpha: alpha
-                               spaceName: NSNamedColorSpace];
+                               spaceName: NSCalibratedRGBColorSpace];
+}
+
+// Fork: envuelve el CGColor tal cual; el nombre del espacio se deduce de
+// cuántos componentes trae (gris y alfa, o RGB y alfa).
++ (NSColor *) colorWithCGColor: (CGColorRef) cgColor {
+    if (cgColor == NULL)
+        return nil;
+    NSString *spaceName = CGColorGetNumberOfComponents(cgColor) <= 2
+                                  ? NSDeviceWhiteColorSpace
+                                  : NSDeviceRGBColorSpace;
+    return [NSColor_CGColor colorWithColorRef: cgColor spaceName: spaceName];
 }
 
 + (NSColor *) colorWithDeviceHue: (CGFloat) hue

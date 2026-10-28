@@ -2502,7 +2502,13 @@ static NSView *viewBeingPrinted = nil;
             [[NSColor yellowColor] set];
             NSRectFill(rect);
         } else {
+            // Fork: como en AppKit, mientras la vista dibuja la apariencia
+            // actual es la suya; los colores del sistema se resuelven con ella.
+            NSAppearance *saved = [[NSAppearance currentAppearance] retain];
+            [NSAppearance setCurrentAppearance: [self effectiveAppearance]];
             [self drawRect: rect];
+            [NSAppearance setCurrentAppearance: saved];
+            [saved release];
             if (NSShowAllViews) {
                 [[self _borderColorForNSShowAllViews] set];
                 NSFrameRect(rect);

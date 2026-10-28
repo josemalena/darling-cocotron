@@ -21,6 +21,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <AppKit/NSColor_catalog.h>
 #import <AppKit/NSDisplay.h>
 #import <AppKit/NSGraphics.h>
+#import <AppKit/NSAppearance.h>
+#import "NSSystemColors.h"
 
 @interface NSColor (NSAppKitPrivate)
 - (CGColorRef) CGColorRef;
@@ -32,6 +34,30 @@ NSColor *NSColorGetCatalogColor(NSColorListName catalogName,
                                 NSColorName colorName);
 
 @implementation NSColor_catalog
+
+// Fork: un color del catálogo «System» (labelColor, controlBackgroundColor…)
+// no es fijo: se resuelve con la apariencia actual cada vez que se usa, como
+// en AppKit (NSView la pone mientras dibuja). Se guarda uno por tono.
+static BOOL currentAppearanceIsDark(void) {
+    NSAppearanceName match = [[NSAppearance currentAppearance]
+            bestMatchFromAppearancesWithNames: @[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]];
+    return [match isEqualToString: NSAppearanceNameDarkAqua];
+}
+
+- (NSColor *) _resolvedColor {
+    if (![_catalogName isEqualToString: @"System"])
+        return _color;
+    BOOL dark = currentAppearanceIsDark();
+    NSColor **slot = dark ? &_darkColor : &_color;
+    if (*slot == nil) {
+        // Primero lo medido en Monterey; lo demás, del backend.
+        NSColor *color = NSSystemColorWithName(_colorName, dark);
+        if (color == nil)
+            color = [[NSDisplay currentDisplay] colorWithName: _colorName];
+        *slot = [color copy];
+    }
+    return *slot;
+}
 
 - initWithCatalogName: (NSColorListName) catalogName
             colorName: (NSColorName) colorName
@@ -47,6 +73,7 @@ NSColor *NSColorGetCatalogColor(NSColorListName catalogName,
     [_colorName release];
     [_catalogName release];
     [_color release];
+    [_darkColor release];
     NSDeallocateObject(self);
     return;
     [super dealloc];
@@ -78,8 +105,11 @@ NSColor *NSColorGetCatalogColor(NSColorListName catalogName,
     return [[[self alloc]
             initWithCatalogName: catalogName
                       colorName: colorName
-                          color: [[NSDisplay currentDisplay]
-                                         colorWithName: colorName]]
+                          // Los del sistema se resuelven al usarlos.
+                          color: [catalogName isEqualToString: @"System"]
+                                         ? nil
+                                         : [[NSDisplay currentDisplay]
+                                                   colorWithName: colorName]]
             autorelease];
 }
 
@@ -108,12 +138,13 @@ NSColor *NSColorGetCatalogColor(NSColorListName catalogName,
 }
 
 - (NSImage *) patternImage {
-    return [_color patternImage];
+    return [[self _resolvedColor] patternImage];
 }
 
 - (CGColorRef) CGColor {
-    if (_color != nil)
-        return [_color CGColor];
+    NSColor *color = [self _resolvedColor];
+    if (color != nil)
+        return [color CGColor];
 
     return nil;
 }
@@ -128,9 +159,8 @@ NSColor *NSColorGetCatalogColor(NSColorListName catalogName,
     if ([colorSpace isEqualToString: [self colorSpaceName]])
         return self;
 
-    _color = [_color colorUsingColorSpaceName: colorSpace device: device];
-
-    return _color;
+    // Fork: antes reemplazaba _color por la conversión y perdía el original.
+    return [[self _resolvedColor] colorUsingColorSpaceName: colorSpace device: device];
 }
 
 - (CGColorRef) CGColorRef {
@@ -138,11 +168,11 @@ NSColor *NSColorGetCatalogColor(NSColorListName catalogName,
 }
 
 - (void) setFill {
-    [_color setFill];
+    [[self _resolvedColor] setFill];
 }
 
 - (void) setStroke {
-    [_color setStroke];
+    [[self _resolvedColor] setStroke];
 }
 
 - (NSColor *) highlightWithLevel: (CGFloat) level {
