@@ -184,6 +184,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 - (void) setDocument: (NSDocument *) document {
     _document = document;
+    // Fork: como en macOS, el título sigue al documento nuevo.
+    [self synchronizeWindowTitleWithDocumentName];
 }
 
 - (id) document {

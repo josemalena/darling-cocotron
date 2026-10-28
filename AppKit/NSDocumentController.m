@@ -313,12 +313,16 @@ static NSDocumentController *shared = nil;
         return nil;
     }
 
+    // Fork: desde 10.5, si la app declara LSItemContentTypes el tipo de un
+    // documento es el UTI y no CFBundleTypeName. TextEdit compara el tipo con
+    // «public.plain-text»; con «NSStringPboardType» rechazaba el .txt y salía
+    // «Can't open file».
     for(NSDictionary *fileType in _fileTypes) {
         if ([[fileType objectForKey: @"LSItemContentTypes"] containsObject: UTI]) {
-            return [fileType objectForKey: @"CFBundleTypeName"];
+            return UTI;
         }
     }
-    return nil;
+    return [self typeFromFileExtension: extension];
 }
 
 - makeDocumentWithContentsOfFile: (NSString *) path ofType: (NSString *) type {
@@ -503,8 +507,12 @@ static NSDocumentController *shared = nil;
                                                    error: error];
             if (result != nil) {
                 [self addDocument: result];
-                [result makeWindowControllers];
                 [self noteNewRecentDocument: result];
+                // Fork: como en macOS, las ventanas solo con display:YES.
+                // Con display:NO las crea la app (TextEdit lo hace), o le
+                // pasa al documento la ventana del «Untitled» vacío.
+                if (display)
+                    [result makeWindowControllers];
             }
         }
         if (display)

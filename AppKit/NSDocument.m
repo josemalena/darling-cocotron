@@ -362,14 +362,23 @@ static int untitled_document_number = 0;
     return _windowControllers;
 }
 
+// Fork: como en macOS, el controlador pasa a este documento aunque ya
+// tuviera otro, y al quitarlo solo se le borra el documento si es este.
+// Así pasa una ventana de un documento a otro en el orden que usa TextEdit
+// para reemplazar el «Untitled» vacío: addWindowController: en el nuevo y
+// después removeWindowController: en el viejo. Con el orden de antes, la
+// ventana se quedaba sin documento.
 - (void) addWindowController: (NSWindowController *) controller {
-    [_windowControllers addObject: controller];
-    if ([controller document] == nil)
+    if ([_windowControllers indexOfObjectIdenticalTo: controller] == NSNotFound)
+        [_windowControllers addObject: controller];
+    if ([controller document] != self)
         [controller setDocument: self];
 }
 
 - (void) removeWindowController: (NSWindowController *) controller {
-    [controller setDocument: nil];
+    [[controller retain] autorelease];
+    if ([controller document] == self)
+        [controller setDocument: nil];
     [_windowControllers removeObjectIdenticalTo: controller];
 }
 
