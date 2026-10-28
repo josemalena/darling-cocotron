@@ -41,7 +41,8 @@
     case kCTFontMenuItemFontType:
         if (size == 0)
             size = 12;
-        font = O2FontCreateWithFontName(@"San Francisco");
+        // Fork: el mismo orden que NSFont (San Francisco, .SF NS, Noto Sans).
+        font = O2FontCreateWithFontName(@"San Francisco,.SF NS,Noto Sans");
         break;
 
     default:

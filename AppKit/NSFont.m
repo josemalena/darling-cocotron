@@ -218,6 +218,12 @@ static NSLock *_cacheLock = nil;
     }
 }
 
+// Fork: las fuentes de la interfaz piden, en este orden (decisión de José):
+// «San Francisco», «.SF NS» (la SF de la Mac tal como la instala mint-macos)
+// y «Noto Sans». Fontconfig toma la primera de la lista que esté instalada.
+// Antes solo «San Francisco», que sin ella caía en Noto Sans, sin «−» U+2212.
+static NSString *const NSFontSystemFamilies = @"San Francisco,.SF NS,Noto Sans";
+
 + (NSFont *) _uiFontOfType: (CTFontUIFontType) type
                       size: (CGFloat) size
               fallbackName: (NSString *) fallbackName
@@ -251,41 +257,55 @@ static NSLock *_cacheLock = nil;
 + (NSFont *) controlContentFontOfSize: (CGFloat) size {
     return [self _uiFontOfType: kCTFontControlContentFontType
                           size: (size == 0) ? 12.0 : size
-                  fallbackName: @"San Francisco"];
+                  fallbackName: NSFontSystemFamilies];
 }
 
 + (NSFont *) labelFontOfSize: (CGFloat) size {
     return [self _uiFontOfType: kCTFontLabelFontType
                           size: (size == 0) ? 12.0 : size
-                  fallbackName: @"San Francisco"];
+                  fallbackName: NSFontSystemFamilies];
 }
 
 + (NSFont *) menuFontOfSize: (CGFloat) size {
     return [self _uiFontOfType: kCTFontMenuItemFontType
                           size: size
-                  fallbackName: @"San Francisco"];
+                  fallbackName: NSFontSystemFamilies];
 }
 
 + (NSFont *) menuBarFontOfSize: (CGFloat) size {
     return [self _uiFontOfType: kCTFontMenuTitleFontType
                           size: size
-                  fallbackName: @"San Francisco"];
+                  fallbackName: NSFontSystemFamilies];
 }
 
 + (NSFont *) messageFontOfSize: (CGFloat) size {
     return [self _uiFontOfType: kCTFontSystemFontType
                           size: (size == 0) ? 12.0 : size
-                  fallbackName: @"San Francisco"];
+                  fallbackName: NSFontSystemFamilies];
 }
 
 + (NSFont *) paletteFontOfSize: (CGFloat) size {
     return [self _uiFontOfType: kCTFontPaletteFontType
                           size: (size == 0) ? 12.0 : size
-                  fallbackName: @"San Francisco"];
+                  fallbackName: NSFontSystemFamilies];
 }
 
 + (NSFont *) systemFontOfSize: (CGFloat) size {
     return [self messageFontOfSize: size];
+}
+
+// Fork: Cocotron tiene una sola cara de sistema regular y una negrita; desde
+// Semibold se usa la negrita.
++ (NSFont *) systemFontOfSize: (CGFloat) size weight: (NSFontWeight) weight {
+    if (weight >= NSFontWeightSemibold)
+        return [self boldSystemFontOfSize: size];
+    return [self systemFontOfSize: size];
+}
+
++ (NSFont *) monospacedDigitSystemFontOfSize: (CGFloat) size
+                                      weight: (NSFontWeight) weight
+{
+    return [self systemFontOfSize: size weight: weight];
 }
 
 + (NSFont *) titleBarFontOfSize: (CGFloat) size {
@@ -295,12 +315,12 @@ static NSLock *_cacheLock = nil;
 + (NSFont *) toolTipsFontOfSize: (CGFloat) size {
     return [self _uiFontOfType: kCTFontToolTipFontType
                           size: (size == 0) ? 10. : size
-                  fallbackName: @"San Francisco"];
+                  fallbackName: NSFontSystemFamilies];
 }
 
 + (NSFont *) userFontOfSize: (CGFloat) size {
     return [NSFont fontWithName: [O2Font postscriptNameForDisplayName:
-                                                 @"San Francisco"]
+                                                 NSFontSystemFamilies]
                            size: (size == 0) ? 12.0 : size];
 }
 
@@ -489,9 +509,16 @@ static NSLock *_cacheLock = nil;
         [NSException raise: NSInvalidArgumentException
                     format: @"-[%@ %s] name==nil", self, sel_getName(_cmd)];
 
+    // Fork: el nombre interno de la fuente del sistema (.AppleSystemUIFont…,
+    // como lo traen los nib) va directo a Onyx2D, que lo traduce a la lista
+    // San Francisco, .SF NS, Noto Sans. Pasado por postscriptNameForFontName:
+    // quedaba convertido a Noto Sans antes de llegar.
+    if ([name hasPrefix: @".AppleSystemUIFont"] || [name hasPrefix: @".SFNS"])
+        ;
     // Name can be PS name or a display name - internally we want a PS name -
     // that's what Cocoa is doing
-    name = [O2Font postscriptNameForFontName: name];
+    else
+        name = [O2Font postscriptNameForFontName: name];
 
     result = [self cachedFontWithName: name size: size];
 

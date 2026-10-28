@@ -44,11 +44,36 @@ static void addAppFont(FcConfig *config, NSString *path) {
     }
 }
 
+// Fork: fontconfig es nativo y no veía las fuentes del usuario (la SF de
+// mint-macos está en ~/.local/share/fonts). Se agregan las de su HOME:
+// - con el /Users del host montado (darlingserver, si el host lo tiene, como
+//   el /Users → /home de mint-macos), el HOME de Darling es la misma ruta en
+//   el host;
+// - si no, el HOME real, que darlingserver enlaza en /Users/<u>/LinuxHome.
+// fontconfig ignora las carpetas que no existen.
+static void addHostUserFonts(FcConfig *config) {
+    NSMutableArray *homes = [NSMutableArray arrayWithObject: NSHomeDirectory()];
+    NSString *link = [NSHomeDirectory() stringByAppendingPathComponent: @"LinuxHome"];
+    NSString *dest = [[NSFileManager defaultManager]
+            destinationOfSymbolicLinkAtPath: link
+                                      error: NULL];
+    NSString *prefix = @"/Volumes/SystemRoot";
+    if ([dest hasPrefix: prefix])
+        [homes addObject: [dest substringFromIndex: [prefix length]]];
+    for (NSString *home in homes) {
+        for (NSString *dir in @[ @".local/share/fonts", @".fonts" ]) {
+            NSString *path = [home stringByAppendingPathComponent: dir];
+            FcConfigAppFontAddDir(config, (const FcChar8 *) [path UTF8String]);
+        }
+    }
+}
+
 FcConfig *O2FontSharedFontConfig() {
     static FcConfig *fontConfig = NULL;
 
     if (fontConfig == NULL) {
         fontConfig = FcInitLoadConfigAndFonts();
+        addHostUserFonts(fontConfig);
 
         id appFontsPath = [[NSBundle mainBundle]
                 objectForInfoDictionaryKey: @"ATSApplicationFontsPath"];
@@ -64,8 +89,32 @@ FcConfig *O2FontSharedFontConfig() {
     return fontConfig;
 }
 
+// Fork: los nombres internos de la fuente del sistema que traen los nib y las
+// apps (.AppleSystemUIFont, .AppleSystemUIFontMedium, .SFNS-Bold…) no existen
+// para fontconfig, que caía en Noto Sans. Se piden en el orden que decidió
+// José: San Francisco, .SF NS y Noto Sans, con el grosor como estilo.
+// Pendiente: el archivo se abre sin elegir la instancia de la fuente variable,
+// así que el grosor todavía no se ve.
+static NSString *systemFontPattern(NSString *name) {
+    NSArray *prefixes = @[ @".AppleSystemUIFont", @".SFNSText", @".SFNSDisplay", @".SFNS" ];
+    for (NSString *prefix in prefixes) {
+        if (![name hasPrefix: prefix])
+            continue;
+        NSString *weight = [name substringFromIndex: [prefix length]];
+        if ([weight hasPrefix: @"-"])
+            weight = [weight substringFromIndex: 1];
+        NSString *families = @"San Francisco,.SF NS,Noto Sans";
+        if ([weight length] == 0 || [weight isEqualToString: @"Regular"])
+            return families;
+        return [NSString stringWithFormat: @"%@:style=%@", families, weight];
+    }
+    return name;
+}
+
 + (NSString *) filenameForPattern: (NSString *) pattern {
     FcConfig *config = O2FontSharedFontConfig();
+
+    pattern = systemFontPattern(pattern);
 
     FcPattern *pat = FcNameParse((unsigned char *) [pattern UTF8String]);
     FcConfigSubstitute(config, pat, FcMatchPattern);
