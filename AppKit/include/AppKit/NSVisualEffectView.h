@@ -65,9 +65,9 @@ typedef NS_ENUM(NSInteger, NSVisualEffectState) {
     NSImage *_maskImage;
 }
 
-@property NSVisualEffectMaterial material;
-@property NSVisualEffectBlendingMode blendingMode;
-@property NSVisualEffectState state;
+@property(nonatomic) NSVisualEffectMaterial material;
+@property(nonatomic) NSVisualEffectBlendingMode blendingMode;
+@property(nonatomic) NSVisualEffectState state;
 @property(getter=isEmphasized) BOOL emphasized;
 @property(retain) NSImage *maskImage;
 @property(readonly) NSBackgroundStyle interiorBackgroundStyle;
