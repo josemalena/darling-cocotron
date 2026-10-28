@@ -108,6 +108,15 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     return _maximumNumberOfLines;
 }
 
+// Como en macOS: la orientación es la de la vista de texto, y horizontal si
+// no tiene. TextEdit la consulta al guardar; sin este método, el Save lanzaba
+// una excepción y no escribía nada.
+- (NSTextLayoutOrientation) layoutOrientation {
+    if (_textView != nil)
+        return [_textView layoutOrientation];
+    return NSTextLayoutOrientationHorizontal;
+}
+
 - (void) setContainerSize: (NSSize) size {
     if (!NSEqualSizes(_size, size)) {
         _size = size;

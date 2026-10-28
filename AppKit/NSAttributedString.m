@@ -563,12 +563,39 @@ NSUInteger NSUnderlineByWordMask = 0x8000;
     return [NSRichTextWriter dataWithAttributedString: self range: range];
 }
 
+// Fork: RTF y texto plano, que es lo que TextEdit guarda. Los demás tipos
+// devuelven un error en vez de nil a secas, para que NSDocument lo presente.
 - (NSData *) dataFromRange: (NSRange) range
         documentAttributes: (NSDictionary *) attributes
                      error: (NSError **) error
 {
-    NSUnimplementedMethod();
-    return 0;
+    NSString *docType =
+            [attributes objectForKey: NSDocumentTypeDocumentAttribute];
+
+    if ([docType isEqualToString: NSRTFTextDocumentType])
+        return [self RTFFromRange: range documentAttributes: attributes];
+
+    if ([docType isEqualToString: NSPlainTextDocumentType]) {
+        NSNumber *encoding =
+                [attributes objectForKey: NSCharacterEncodingDocumentAttribute];
+        NSStringEncoding enc = encoding ? [encoding unsignedIntegerValue]
+                                        : NSUTF8StringEncoding;
+        NSData *data = [[[self string] substringWithRange: range]
+                dataUsingEncoding: enc];
+
+        if (data == nil && error != NULL)
+            *error = [NSError
+                    errorWithDomain: NSCocoaErrorDomain
+                               code: NSFileWriteInapplicableStringEncodingError
+                           userInfo: nil];
+        return data;
+    }
+
+    if (error != NULL)
+        *error = [NSError errorWithDomain: NSCocoaErrorDomain
+                                     code: NSFeatureUnsupportedError
+                                 userInfo: nil];
+    return nil;
 }
 
 - (NSData *) docFormatFromRange: (NSRange) range
@@ -578,12 +605,35 @@ NSUInteger NSUnderlineByWordMask = 0x8000;
     return 0;
 }
 
+// Fork: RTFD es una carpeta con TXT.rtf dentro (los adjuntos todavía no se
+// escriben); los demás tipos son un archivo con lo que da dataFromRange.
 - (NSFileWrapper *) fileWrapperFromRange: (NSRange) range
                       documentAttributes: (NSDictionary *) attributes
                                    error: (NSError **) error
 {
-    NSUnimplementedMethod();
-    return nil;
+    NSString *docType =
+            [attributes objectForKey: NSDocumentTypeDocumentAttribute];
+
+    if ([docType isEqualToString: NSRTFDTextDocumentType]) {
+        NSData *rtf = [self RTFFromRange: range documentAttributes: attributes];
+        NSFileWrapper *txt = [[[NSFileWrapper alloc]
+                initRegularFileWithContents: rtf] autorelease];
+
+        [txt setPreferredFilename: @"TXT.rtf"];
+        return [[[NSFileWrapper alloc]
+                initDirectoryWithFileWrappers:
+                        [NSDictionary dictionaryWithObject: txt
+                                                    forKey: @"TXT.rtf"]]
+                autorelease];
+    }
+
+    NSData *data = [self dataFromRange: range
+                    documentAttributes: attributes
+                                 error: error];
+    if (data == nil)
+        return nil;
+    return [[[NSFileWrapper alloc] initRegularFileWithContents: data]
+            autorelease];
 }
 
 #pragma mark -
