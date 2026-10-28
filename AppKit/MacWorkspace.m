@@ -31,35 +31,65 @@
 }
 
 - (NSString *) localizedDescriptionForType: (NSString *) type {
-    // TODO: call UTTypeCopyDescription()
-    NSUnimplementedMethod();
-    return NULL;
+    if (type == nil)
+        return nil;
+    return [(NSString *) UTTypeCopyDescription((CFStringRef) type) autorelease];
 }
 
 - (BOOL) filenameExtension: (NSString *) extension
             isValidForType: (NSString *) type
 {
-    // TODO: call UTTypeCreateAllIdentifiersForTag
-    NSUnimplementedMethod();
+    if (extension == nil || type == nil)
+        return NO;
+
+    NSArray *types = [(NSArray *) UTTypeCreateAllIdentifiersForTag(
+            kUTTagClassFilenameExtension, (CFStringRef) [extension lowercaseString],
+            NULL) autorelease];
+    for (NSString *check in types)
+        if ([self type: check conformsToType: type])
+            return YES;
     return NO;
 }
 
 - (NSString *) preferredFilenameExtensionForType: (NSString *) type {
-    // TODO: call UTTypeCopyPreferredTagWithClass(kUTTagClassFilenameExtension)
-    NSUnimplementedMethod();
-    return NULL;
+    if (type == nil)
+        return nil;
+    return [(NSString *) UTTypeCopyPreferredTagWithClass(
+            (CFStringRef) type, kUTTagClassFilenameExtension) autorelease];
 }
 
 - (BOOL) type: (NSString *) type conformsToType: (NSString *) conformsToType {
-    // TODO: call UTTypeConformsTo()
-    NSUnimplementedMethod();
-    return NO;
+    if (type == nil || conformsToType == nil)
+        return NO;
+    // Fork: UTTypeConformsTo de Darling solo mira uti_conforms y no cuenta el
+    // tipo mismo; en macOS todo tipo se conforma a sí mismo.
+    if (UTTypeEqual((CFStringRef) type, (CFStringRef) conformsToType))
+        return YES;
+    return UTTypeConformsTo((CFStringRef) type, (CFStringRef) conformsToType);
 }
 
 - (NSString *) typeOfFile: (NSString *) path error: (NSError **) error {
-    // TODO: call LSCopyItemAttribute(kLSItemContentType)
-    NSUnimplementedMethod();
-    return NULL;
+    // Fork: como LSCopyItemAttribute(kLSItemContentType), por la extensión;
+    // las carpetas son public.folder salvo los paquetes con UTI propio.
+    BOOL isDirectory = NO;
+    if (![[NSFileManager defaultManager] fileExistsAtPath: path
+                                             isDirectory: &isDirectory]) {
+        if (error != NULL)
+            *error = [NSError errorWithDomain: NSCocoaErrorDomain
+                                         code: NSFileReadNoSuchFileError
+                                     userInfo: @{NSFilePathErrorKey: path ?: @""}];
+        return nil;
+    }
+
+    NSString *extension = [[path pathExtension] lowercaseString];
+    NSString *result = nil;
+    if ([extension length] > 0)
+        result = [(NSString *) UTTypeCreatePreferredIdentifierForTag(
+                kUTTagClassFilenameExtension, (CFStringRef) extension,
+                isDirectory ? NULL : kUTTypeData) autorelease];
+    if (result == nil)
+        result = isDirectory ? (NSString *) kUTTypeFolder : (NSString *) kUTTypeData;
+    return result;
 }
 
 - (BOOL) openFile: (NSString *) path {

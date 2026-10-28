@@ -18,6 +18,7 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
+#include <LaunchServices/LaunchServices.h>
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSDocument.h>
 #import <AppKit/NSDocumentController.h>
@@ -194,8 +195,21 @@ static NSDocumentController *shared = nil;
 
 - (NSArray *) fileExtensionsFromType: (NSString *) type {
     NSDictionary *info = [self _infoForType: type];
+    NSArray *result = [info objectForKey: @"CFBundleTypeExtensions"];
 
-    return [info objectForKey: @"CFBundleTypeExtensions"];
+    // Fork: el tipo también puede ser un UTI de LSItemContentTypes. Si la app
+    // no declara extensiones, salen las del UTI, como en macOS.
+    if (result == nil && type != nil) {
+        for (NSDictionary *fileType in _fileTypes)
+            if ([[fileType objectForKey: @"LSItemContentTypes"] containsObject: type]) {
+                result = [fileType objectForKey: @"CFBundleTypeExtensions"];
+                break;
+            }
+        if (result == nil)
+            result = [(NSArray *) UTTypeCopyAllTagsWithClass(
+                    (CFStringRef) type, kUTTagClassFilenameExtension) autorelease];
+    }
+    return result;
 }
 
 - (NSArray *) _allFileExtensions {

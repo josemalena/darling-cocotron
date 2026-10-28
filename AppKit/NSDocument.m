@@ -737,9 +737,14 @@ static int untitled_document_number = 0;
     }
     if (saveResult) {
         NSString *savePath = [savePanel filename];
-        NSString *extension = [savePath pathExtension];
-        NSString *fileType = [[NSDocumentController sharedDocumentController]
-                typeFromFileExtension: extension];
+        // Fork: como en macOS, el tipo es el que el panel tiene elegido, que
+        // de entrada es el del documento; la extensión escrita no lo cambia.
+        // TextEdit declara sus tipos por UTI y sin extensiones: buscarlo por
+        // la extensión daba nil, y el Save fallaba sin decir nada.
+        NSString *fileType = [self fileType];
+        if (fileType == nil)
+            fileType = [[NSDocumentController sharedDocumentController]
+                    typeFromFileExtension: [savePath pathExtension]];
 
         [[NSUserDefaults standardUserDefaults]
                 setObject: [savePath stringByDeletingLastPathComponent]
