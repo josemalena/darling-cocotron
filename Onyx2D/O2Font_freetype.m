@@ -97,7 +97,9 @@ FcConfig *O2FontSharedFontConfig() {
 // así que el grosor todavía no se ve.
 static NSString *systemFontPattern(NSString *name) {
     // Lucida Grande fue la fuente de la interfaz hasta 10.10; la traen los nib
-    // viejos (el About de Cocotron) y no existe en Linux.
+    // viejos (el About de Cocotron). Se usa la de verdad si está instalada (José
+    // la saca de su disco de Catalina o Sequoia a ~/.local/share/fonts); si no,
+    // la del sistema.
     NSArray *prefixes = @[ @".AppleSystemUIFont", @".SFNSText", @".SFNSDisplay", @".SFNS",
                            @".LucidaGrandeUI", @"LucidaGrande" ];
     for (NSString *prefix in prefixes) {
@@ -106,7 +108,9 @@ static NSString *systemFontPattern(NSString *name) {
         NSString *weight = [name substringFromIndex: [prefix length]];
         if ([weight hasPrefix: @"-"])
             weight = [weight substringFromIndex: 1];
-        NSString *families = @"San Francisco,.SF NS,Noto Sans";
+        NSString *families = [prefix hasSuffix: @"LucidaGrande"] || [prefix hasSuffix: @"LucidaGrandeUI"]
+                ? @"Lucida Grande,San Francisco,.SF NS,Noto Sans"
+                : @"San Francisco,.SF NS,Noto Sans";
         if ([weight length] == 0 || [weight isEqualToString: @"Regular"])
             return families;
         return [NSString stringWithFormat: @"%@:style=%@", families, weight];
