@@ -106,6 +106,14 @@ static NSData *makeWindowIcon() {
         NSUInteger width = O2ImageGetWidth(image);
         NSUInteger height = O2ImageGetHeight(image);
 
+        // Fork: con las entradas PNG del .icns llegan hasta 1024 px, que en
+        // _NET_WM_ICON (un long por píxel) son 8 MB. Hasta 256 px alcanza
+        // para el Dock y el conmutador de ventanas.
+        if (width > 256 || height > 256) {
+            [image release];
+            continue;
+        }
+
         // Render the image in ARGB.
         O2BitmapContext *context = (O2BitmapContext *) O2BitmapContextCreate(
                 NULL, width, height, 8, width * 4, colorSpace,

@@ -17,10 +17,12 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
+#include <string.h>
 #import <Onyx2D/O2ColorSpace.h>
 #import <Onyx2D/O2DataProvider.h>
 #import <Onyx2D/O2Image.h>
 #import <Onyx2D/O2ImageSource_ICNS.h>
+#import <Onyx2D/O2ImageSource_PNG.h>
 
 typedef struct O2ICNSNode {
     struct O2ICNSNode *next;
@@ -589,8 +591,34 @@ static uint32_t nextUnsigned32(O2ImageSource_ICNS *self) {
     uint32_t magic = nextUnsigned32(self);
     uint32_t length = nextUnsigned32(self);
 
-    while (_position < _length)
+    // Fork: desde 10.7 las entradas grandes (ic07 a ic14: 128 a 1024 px) son un
+    // PNG tal cual; antes se ignoraban y de un ícono moderno solo quedaban los
+    // de 16 y 32 px, o nada (TextEdit, Calculator). Se decodifican con el de PNG.
+    NSMutableArray *pngImages = [NSMutableArray array];
+    static const uint8_t pngSignature[8] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
+    while (_position + 8 <= _length) {
+        const uint8_t *entry = _bytes + _position;
+        uint32_t entryLength = ((uint32_t) entry[4] << 24) | ((uint32_t) entry[5] << 16) |
+                               ((uint32_t) entry[6] << 8) | entry[7];
+        if (entryLength < 8 || entryLength > _length - _position)
+            break;
+        if (entryLength >= 16 && memcmp(entry + 8, pngSignature, 8) == 0) {
+            NSData *png = [NSData dataWithBytes: entry + 8 length: entryLength - 8];
+            O2DataProvider *provider = O2DataProviderCreateWithCFData((CFDataRef) png);
+            O2ImageSource_PNG *source = [[O2ImageSource_PNG alloc] initWithDataProvider: provider
+                                                                               options: nil];
+            O2Image *image = [source createImageAtIndex: 0 options: nil];
+            if (image != nil) {
+                [pngImages addObject: image];
+                O2ImageRelease(image);
+            }
+            [source release];
+            O2DataProviderRelease(provider);
+            _position += entryLength;
+            continue;
+        }
         [self parseIcon];
+    }
 
     O2ICNSNode *iconNode;
 
@@ -642,6 +670,8 @@ static uint32_t nextUnsigned32(O2ImageSource_ICNS *self) {
         [_images addObject: result];
         O2ImageRelease(result);
     }
+
+    [_images addObjectsFromArray: pngImages];
 
     O2ICNSNode *next;
 

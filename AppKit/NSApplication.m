@@ -593,7 +593,10 @@ static BOOL automaticCustomizeTouchBarMenuItemEnabled;
     NSString *iconName = [[[NSBundle mainBundle] infoDictionary]
             objectForKey: @"CFBundleIconFile"];
     if (iconName) {
-        iconName = [iconName stringByAppendingPathExtension: @"icns"];
+        // Fork: muchas apps ya lo ponen con la extensión («Edit.icns» en
+        // TextEdit); antes se buscaba «Edit.icns.icns» y quedaba el genérico.
+        if (![[iconName pathExtension] isEqualToString: @"icns"])
+            iconName = [iconName stringByAppendingPathExtension: @"icns"];
         NSImage *image = [NSImage imageNamed: iconName];
         [self setApplicationIconImage: image];
     }
