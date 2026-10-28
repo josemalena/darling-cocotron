@@ -44,6 +44,10 @@ typedef enum {
     NSUInteger _maximumNumberOfLines;
     BOOL _widthTracksTextView;
     BOOL _heightTracksTextView;
+    // Fork: como en TextKit, el container retiene a su text view (la cadena es
+    // storage → layout manager → container → view). Solo no lo hace cuando el
+    // view creó la red él mismo y retiene el storage (si no, sería un ciclo).
+    BOOL _retainsTextView;
 }
 
 - initWithContainerSize: (NSSize) size;

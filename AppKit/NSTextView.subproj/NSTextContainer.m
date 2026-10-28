@@ -61,7 +61,24 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 - (void) dealloc {
     [[NSNotificationCenter defaultCenter] removeObserver: self];
+    // Primero se suelta el puntero: el view, al morir, llama setTextView: nil
+    // en este mismo container y no debe soltarse dos veces.
+    NSTextView *textView = _textView;
+    BOOL retained = _retainsTextView;
+    _textView = nil;
+    _retainsTextView = NO;
+    if (retained)
+        [textView release];
     [super dealloc];
+}
+
+// Fork: para un view que creó la red él mismo (initWithFrame:) y retiene el
+// storage: si el container también lo retuviera, nadie se liberaría nunca.
+- (void) _releaseTextViewOwnership {
+    if (_retainsTextView) {
+        _retainsTextView = NO;
+        [_textView release];
+    }
 }
 - (NSSize) containerSize {
     return _size;
@@ -107,7 +124,15 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
                             object: _textView];
         }
     }
-    _textView = textView;
+    // Fork: el container retiene a su view (ver _retainsTextView).
+    NSTextView *previous = _textView;
+    BOOL previousRetained = _retainsTextView;
+    if (textView != previous) {
+        _textView = [textView retain];
+        _retainsTextView = (textView != nil);
+        if (previousRetained)
+            [previous release];
+    }
     [_textView setTextContainer: self];
     if (_heightTracksTextView || _widthTracksTextView) {
         if (_textView) {

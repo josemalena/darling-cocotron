@@ -179,7 +179,11 @@ static NSDocumentController *shared = nil;
 - (Class) documentClassForType: (NSString *) type {
     NSString *result = nil;
     for (NSDictionary *fileType in _fileTypes) {
-        if ([type isEqualToString: [fileType objectForKey: @"CFBundleTypeName"]]) {
+        // Fork: desde 10.5 un tipo es su nombre (CFBundleTypeName) o un UTI de
+        // LSItemContentTypes («public.rtf»); TextEdit usa el UTI y, sin esto,
+        // no encontraba su clase y no abría el documento sin título.
+        if ([type isEqualToString: [fileType objectForKey: @"CFBundleTypeName"]] ||
+            [[fileType objectForKey: @"LSItemContentTypes"] containsObject: type]) {
             result = [fileType objectForKey: @"NSDocumentClass"];
             break;
         }

@@ -55,6 +55,7 @@
 
 #import "NSRulerMarker+NSTextExtensions.h"
 #import "NSUndoTextOperation.h"
+#import <objc/runtime.h>
 
 NSString *const NSTextViewDidChangeSelectionNotification =
         @"NSTextViewDidChangeSelectionNotification";
@@ -96,7 +97,25 @@ NSString *const NSAllRomanInputSourcesLocaleIdentifier =
 - (void) _continuousSpellCheck;
 @end
 
+@interface NSTextContainer (DarlingOwnership)
+- (void) _releaseTextViewOwnership;
+@end
+
 @implementation NSTextView
+
+// Fork: el ajuste de colores para la apariencia oscura (10.14). Sin apariencia
+// oscura todavía, solo se guarda (en un objeto asociado, sin mover ivars).
+static char NSTextViewAdaptiveColorMappingKey;
+
+- (BOOL) usesAdaptiveColorMappingForDarkAppearance {
+    return [objc_getAssociatedObject(self, &NSTextViewAdaptiveColorMappingKey) boolValue];
+}
+
+- (void) setUsesAdaptiveColorMappingForDarkAppearance: (BOOL) value {
+    objc_setAssociatedObject(self, &NSTextViewAdaptiveColorMappingKey,
+                             [NSNumber numberWithBool: value], OBJC_ASSOCIATION_RETAIN);
+}
+
 - (void) configureMenu {
     static NSMenu *menu = nil;
 
@@ -185,6 +204,7 @@ NSString *const NSAllRomanInputSourcesLocaleIdentifier =
 
         _textContainer =
                 [[keyed decodeObjectForKey: @"NSTextContainer"] retain];
+        _retainsTextContainer = YES;
         _textContainerInset = NSMakeSize(4, 4);
 
         _textStorage = [[[_textContainer layoutManager] textStorage] retain];
@@ -271,7 +291,11 @@ NSString *const NSAllRomanInputSourcesLocaleIdentifier =
 - initWithFrame: (NSRect) frame textContainer: (NSTextContainer *) container {
     [super initWithFrame: frame];
 
-    _textContainer = [container retain];
+    // Fork: como en TextKit, el view no retiene un container que le dan: es
+    // el container el que retiene al view. TextEdit arma así su vista de
+    // texto y suelta sus referencias; antes el view quedaba liberado.
+    _textContainer = container;
+    _retainsTextContainer = NO;
     [_textContainer setTextView: self];
     _textContainerInset = NSMakeSize(0, 0);
 
@@ -327,8 +351,11 @@ NSString *const NSAllRomanInputSourcesLocaleIdentifier =
     if (self == nil)
         return nil;
 
+    // El view creó la red: retiene el storage, y el container deja de retener
+    // al view para no formar un ciclo.
     [_textStorage retain];
     _ownsTextStorage = YES;
+    [_textContainer _releaseTextViewOwnership];
 
     return self;
 }
@@ -345,8 +372,12 @@ NSString *const NSAllRomanInputSourcesLocaleIdentifier =
     if (_ownsTextStorage) {
         [_textStorage release];
     }
-    [_textContainer setTextView: nil];
-    [_textContainer release];
+    // Solo si el container todavía apunta a este view: si lo está soltando
+    // él mismo (su dealloc o un setTextView: con otro view), no hay que tocarlo.
+    if ([_textContainer textView] == self)
+        [_textContainer setTextView: nil];
+    if (_retainsTextContainer)
+        [_textContainer release];
     [_typingAttributes release];
     [_defaultParagraphStyle release];
     [_backgroundColor release];
@@ -444,8 +475,11 @@ NSString *const NSAllRomanInputSourcesLocaleIdentifier =
 
 - (void) setTextContainer: (NSTextContainer *) container {
     if (container != _textContainer) {
-        container = [container retain];
-        [_textContainer release];
+        // Fork: el container nuevo no se retiene (lo sostiene la cadena de
+        // TextKit); el anterior se suelta solo si venía de un nib.
+        if (_retainsTextContainer)
+            [_textContainer release];
+        _retainsTextContainer = NO;
         _textContainer = container;
 
         if (_ownsTextStorage) {

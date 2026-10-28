@@ -27,6 +27,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <Foundation/NSBundle.h>
 #import <Foundation/NSNumber.h>
 #import <Foundation/NSOrthography.h>
+#import <Foundation/NSUserDefaults.h>
 #import <Foundation/NSSpellEngine.h>
 
 NSString *const NSSpellCheckerDidChangeAutomaticTextReplacementNotification =
@@ -510,9 +511,36 @@ static NSSpellChecker *shared = nil;
 #pragma mark -
 #pragma mark Automatic Spelling Correction
 
+// Fork: las sustituciones automáticas son preferencias del usuario (en macOS,
+// del dominio global); aquí se leen de los mismos nombres de NSUserDefaults y,
+// si no están, quedan apagadas. Antes eran NSUnimplementedMethod y TextEdit
+// se caía al pedirlas.
+static BOOL automaticSetting(NSString *key) {
+    return [[NSUserDefaults standardUserDefaults] boolForKey: key];
+}
+
 + (BOOL) isAutomaticSpellingCorrectionEnabled {
-    NSUnimplementedMethod();
-    return 0;
+    return automaticSetting(@"NSAutomaticSpellingCorrectionEnabled");
+}
+
++ (BOOL) isAutomaticQuoteSubstitutionEnabled {
+    return automaticSetting(@"NSAutomaticQuoteSubstitutionEnabled");
+}
+
++ (BOOL) isAutomaticDashSubstitutionEnabled {
+    return automaticSetting(@"NSAutomaticDashSubstitutionEnabled");
+}
+
++ (BOOL) isAutomaticCapitalizationEnabled {
+    return automaticSetting(@"NSAutomaticCapitalizationEnabled");
+}
+
++ (BOOL) isAutomaticPeriodSubstitutionEnabled {
+    return automaticSetting(@"NSAutomaticPeriodSubstitutionEnabled");
+}
+
++ (BOOL) isAutomaticTextCompletionEnabled {
+    return automaticSetting(@"NSAutomaticTextCompletionEnabled");
 }
 
 #ifdef NS_BLOCKS
@@ -554,8 +582,7 @@ static NSSpellChecker *shared = nil;
 #pragma mark Automatic Text Replacement
 
 + (BOOL) isAutomaticTextReplacementEnabled {
-    NSUnimplementedMethod();
-    return 0;
+    return automaticSetting(@"NSAutomaticTextReplacementEnabled");
 }
 
 @end

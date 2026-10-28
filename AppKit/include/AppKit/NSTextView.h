@@ -74,6 +74,9 @@ APPKIT_EXPORT NSString *const NSAllRomanInputSourcesLocaleIdentifier;
     NSTextContainer *_textContainer;
     NSSize _textContainerInset;
     BOOL _ownsTextStorage;
+    // Fork: solo el view que viene de un nib retiene su container; en los
+    // demás casos el container lo sostiene la cadena de TextKit.
+    BOOL _retainsTextContainer;
     NSDictionary *_typingAttributes;
 
     id _delegate;

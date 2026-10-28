@@ -1512,6 +1512,25 @@ static int untitled_document_number = 0;
     block();
 }
 
+// Fork: la serialización de actividades y accesos a archivo de 10.7 en
+// adelante. Igual que el acceso síncrono de arriba, sin cola: el bloque corre
+// en el momento y su «terminé» no espera nada.
+- (void) performAsynchronousFileAccessUsingBlock: (void (^)(void (^fileAccessCompletionHandler)(void))) block {
+    block(^{
+    });
+}
+
+- (void) performActivityWithSynchronousWaiting: (BOOL) waitSynchronously
+                                    usingBlock: (void (^)(void (^activityCompletionHandler)(void))) block
+{
+    block(^{
+    });
+}
+
+- (void) continueActivityUsingBlock: (void (^)(void)) block {
+    block();
+}
+
 - (void) saveToURL: (NSURL *) url
             ofType: (NSString *) typeName
   forSaveOperation: (NSSaveOperationType) saveOperation
