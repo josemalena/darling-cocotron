@@ -329,12 +329,16 @@ static NSData *makeWindowIcon() {
     if (force || (mask & NSWindowStyleMaskResizable) !=
                          (_styleMask & NSWindowStyleMaskResizable)) {
         XSizeHints *sh = XAllocSizeHints();
+        // Fork: con StaticGravity el gestor pone el cliente donde lo pedimos y
+        // la barra de título arriba. Con la de siempre (NorthWest) pone ahí el
+        // marco, y cada setFrameOrigin bajaba la ventana lo alto de la barra.
+        sh->win_gravity = StaticGravity;
         if (mask & NSWindowStyleMaskResizable) {
             // Make resizable
-            sh->flags = 0;
+            sh->flags = PWinGravity;
         } else {
             // Make non-resizable
-            sh->flags = PMinSize | PMaxSize;
+            sh->flags = PMinSize | PMaxSize | PWinGravity;
             sh->min_width = sh->max_width = _frame.size.width;
             sh->min_height = sh->max_height = _frame.size.height;
         }
