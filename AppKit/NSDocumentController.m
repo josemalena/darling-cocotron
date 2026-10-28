@@ -797,16 +797,46 @@ static NSDocumentController *shared = nil;
     [self openUntitledDocumentAndDisplay: YES error: NULL];
 }
 
+// Fork: el camino de 10.8 en adelante, como en AppKit: openDocument: →
+// beginOpenPanelWithCompletionHandler: → beginOpenPanel:forTypes:completionHandler:.
+// Las apps sobreescriben este último (TextEdit lo hace y abre el panel con
+// beginSheetModalForWindow:completionHandler:); antes Cocotron lo saltaba.
 - (void) openDocument: sender {
-    NSArray *files = [self fileNamesFromRunningOpenPanel];
-    int i, count = [files count];
+    [self beginOpenPanelWithCompletionHandler: ^(NSArray *urls) {
+        for (NSURL *url in urls) {
+            NSError *error = nil;
+            if ([self openDocumentWithContentsOfURL: url display: YES error: &error] == nil &&
+                error != nil)
+                [self presentError: error];
+        }
+    }];
+}
 
-    for (i = 0; i < count; i++) {
-        NSError *error = nil;
-        NSURL *url = [NSURL fileURLWithPath: [files objectAtIndex: i]];
+- (void) beginOpenPanelWithCompletionHandler: (void (^)(NSArray *urls)) completionHandler {
+    NSOpenPanel *openPanel = [NSOpenPanel openPanel];
+    [openPanel setAllowsMultipleSelection: YES];
+    if ([self currentDirectory] != nil)
+        [openPanel setDirectory: [self currentDirectory]];
+    [self beginOpenPanel: openPanel
+                forTypes: [self _allFileExtensions]
+       completionHandler: ^(NSInteger result) {
+           if (completionHandler)
+               completionHandler(result == NSOKButton ? [openPanel URLs] : nil);
+       }];
+}
 
-        [self openDocumentWithContentsOfURL: url display: YES error: &error];
-    }
+- (void) beginOpenPanel: (NSOpenPanel *) openPanel
+               forTypes: (NSArray *) types
+      completionHandler: (void (^)(NSInteger result)) completionHandler
+{
+    [openPanel setAllowedFileTypes: types];
+    [openPanel beginWithCompletionHandler: ^(NSModalResponse result) {
+        if (result == NSOKButton && [openPanel directory] != nil)
+            [[NSUserDefaults standardUserDefaults] setObject: [openPanel directory]
+                                                      forKey: @"NSNavLastRootDirectory"];
+        if (completionHandler)
+            completionHandler(result);
+    }];
 }
 
 - (void) saveAllDocuments: sender {

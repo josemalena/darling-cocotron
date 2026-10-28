@@ -18,6 +18,10 @@
  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  SOFTWARE. */
 
+#import "X11FileChooser.h"
+#import <AppKit/NSApplication.h>
+#import <AppKit/NSOpenPanel.h>
+#import <AppKit/NSSavePanel.h>
 #import "X11Display.h"
 #import "NSEvent_mouse.h"
 #import "X11Cursor.h"
@@ -56,6 +60,14 @@
 #import <stddef.h>
 
 void NSColorSetCatalogColor(NSColorListName catalogName, NSColorName colorName, NSColor *color);
+
+@interface NSSavePanel (X11FileChooser)
+- (void) _setFilename: (NSString *) filename;
+@end
+
+@interface NSOpenPanel (X11FileChooser)
+- (void) _setFilenames: (NSArray *) filenames;
+@end
 
 @implementation X11Display
 
@@ -907,12 +919,33 @@ static NSDictionary *modeInfoToDictionary(const XRRModeInfo *mi, int depth) {
     return nil;
 }
 
+// Fork: Open y Save por el portal de escritorio, que en mint-macos atiende
+// Fynder (X11FileChooser). Sin portal, los paneles de Cocotron.
+- (BOOL) implementsCustomPanelForClass: (Class) panelClass {
+    return [panelClass isSubclassOfClass: [NSSavePanel class]] && [X11FileChooser isAvailable];
+}
+
+static Window panelParentWindow(void) {
+    NSWindow *window = [NSApp keyWindow] ?: [NSApp mainWindow];
+    id platform = [window platformWindow];
+    return [platform respondsToSelector: @selector(windowHandle)] ? [platform windowHandle] : None;
+}
+
 - (int) savePanel: (NSSavePanel *) savePanel
         runModalForDirectory: (NSString *) directory
                         file: (NSString *) file
 {
-    NSUnimplementedMethod();
-    return 0;
+    NSString *name = [savePanel nameFieldStringValue];
+    if (![name length])
+        name = [file lastPathComponent];
+    NSString *path = [X11FileChooser saveWithTitle: [savePanel title]
+                                         directory: directory
+                                              name: name
+                                            parent: panelParentWindow()];
+    if (path == nil)
+        return NSCancelButton;
+    [savePanel _setFilename: path];
+    return NSOKButton;
 }
 
 - (int) openPanel: (NSOpenPanel *) openPanel
@@ -920,8 +953,16 @@ static NSDictionary *modeInfoToDictionary(const XRRModeInfo *mi, int depth) {
                         file: (NSString *) file
                        types: (NSArray *) types
 {
-    NSUnimplementedMethod();
-    return 0;
+    NSArray *paths = [X11FileChooser openWithTitle: [openPanel title]
+                                         directory: directory
+                                          multiple: [openPanel allowsMultipleSelection]
+                                       directories: [openPanel canChooseDirectories] &&
+                                                    ![openPanel canChooseFiles]
+                                            parent: panelParentWindow()];
+    if (paths == nil)
+        return NSCancelButton;
+    [openPanel _setFilenames: paths];
+    return NSOKButton;
 }
 
 - (NSPoint) mouseLocation {

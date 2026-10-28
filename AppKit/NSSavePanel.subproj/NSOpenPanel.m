@@ -92,7 +92,17 @@ static NSOpenPanel *_newPanel = nil;
 
 - (void) _setFilename: (NSString *) filename {
     [super _setFilename: filename];
-    _filenames = [@[ filename ] retain];
+    [_filenames release];
+    _filenames = filename ? [@[ filename ] retain] : [NSArray new];
+}
+
+// Fork: las del selector del sistema (X11FileChooser), que pueden ser varias.
+- (void) _setFilenames: (NSArray *) filenames {
+    [super _setFilename: [filenames firstObject]];
+    @synchronized(self) {
+        [_filenames release];
+        _filenames = [filenames copy];
+    }
 }
 
 - (NSInteger) runModalForDirectory: (NSString *) directory

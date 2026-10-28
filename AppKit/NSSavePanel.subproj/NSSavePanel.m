@@ -124,8 +124,19 @@ static NSSavePanel *_newPanel = nil;
     [NSApp stopModalWithCode: NSCancelButton];
 }
 
+// Fork: con el selector del sistema (que ya es modal) alcanza con correrlo y
+// avisar al terminar. Sirve también para NSOpenPanel.
 - (void) beginWithCompletionHandler: (void (^)(NSModalResponse result)) handler {
-    NSUnimplementedMethod();
+    NSModalResponse result = [self runModal];
+    if (handler)
+        handler(result);
+}
+
+// Fork: como hoja de la ventana; el selector del sistema sale encima de ella.
+- (void) beginSheetModalForWindow: (NSWindow *) window
+                completionHandler: (void (^)(NSModalResponse result)) handler
+{
+    [self beginWithCompletionHandler: handler];
 }
 
 - (NSInteger) runModalForDirectory: (NSString *) directory

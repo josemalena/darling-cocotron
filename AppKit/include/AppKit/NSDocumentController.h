@@ -107,6 +107,10 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 - (void) newDocument: sender;
 - (void) openDocument: sender;
+- (void) beginOpenPanelWithCompletionHandler: (void (^)(NSArray *urls)) completionHandler;
+- (void) beginOpenPanel: (NSOpenPanel *) openPanel
+               forTypes: (NSArray *) types
+      completionHandler: (void (^)(NSInteger result)) completionHandler;
 - (void) saveAllDocuments: sender;
 
 - (BOOL) validateMenuItem: (NSMenuItem *) item;
