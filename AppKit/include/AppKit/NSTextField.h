@@ -52,6 +52,12 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 - (void) setTitleWithMnemonic: (NSString *) value;
 
+// Fork: constructores de 10.12.
++ (instancetype) labelWithString: (NSString *) string;
++ (instancetype) wrappingLabelWithString: (NSString *) string;
++ (instancetype) labelWithAttributedString: (NSAttributedString *) string;
++ (instancetype) textFieldWithString: (NSString *) string;
+
 @end
 
 @protocol NSTextFieldDelegate <NSObject>

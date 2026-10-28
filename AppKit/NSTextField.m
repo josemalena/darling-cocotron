@@ -41,6 +41,48 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 @synthesize preferredMaxLayoutWidth = _preferredMaxLayoutWidth;
 
+// Fork: los constructores de 10.12. Las apps nuevas ya no arman la etiqueta
+// a mano con initWithFrame:, y sin estos ni arrancan.
++ (instancetype) _labelWithString: (NSString *) string wraps: (BOOL) wraps {
+    NSTextField *campo = [[[self alloc] initWithFrame: NSZeroRect] autorelease];
+    [campo setStringValue: string ?: @""];
+    [campo setEditable: NO];
+    [campo setSelectable: NO];
+    [campo setBezeled: NO];
+    [campo setBordered: NO];
+    [campo setDrawsBackground: NO];
+    [campo setFont: [NSFont systemFontOfSize: 0]];
+    [[campo cell] setWraps: wraps];
+    [[campo cell] setScrollable: !wraps];
+    [campo sizeToFit];
+    return campo;
+}
+
++ (instancetype) labelWithString: (NSString *) string {
+    return [self _labelWithString: string wraps: NO];
+}
+
++ (instancetype) wrappingLabelWithString: (NSString *) string {
+    NSTextField *campo = [self _labelWithString: string wraps: YES];
+    [campo setSelectable: YES];
+    return campo;
+}
+
++ (instancetype) labelWithAttributedString: (NSAttributedString *) string {
+    NSTextField *campo = [self _labelWithString: @"" wraps: NO];
+    [campo setAttributedStringValue: string];
+    [campo sizeToFit];
+    return campo;
+}
+
++ (instancetype) textFieldWithString: (NSString *) string {
+    NSTextField *campo = [[[self alloc] initWithFrame: NSZeroRect] autorelease];
+    [campo setStringValue: string ?: @""];
+    [campo setFont: [NSFont systemFontOfSize: 0]];
+    [campo sizeToFit];
+    return campo;
+}
+
 + (Class) cellClass {
     return [NSTextFieldCell class];
 }

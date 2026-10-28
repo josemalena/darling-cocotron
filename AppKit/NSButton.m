@@ -29,6 +29,52 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 @implementation NSButton
 
+// Fork: los constructores de 10.12, con el tamaño que da sizeToFit.
++ (instancetype) _buttonWithTitle: (NSString *) title
+                             type: (NSButtonType) type
+                           target: (id) target
+                           action: (SEL) action
+{
+    NSButton *boton = [[[self alloc] initWithFrame: NSMakeRect(0, 0, 80, 32)] autorelease];
+    [boton setButtonType: type];
+    if (type == NSMomentaryPushInButton)
+        [boton setBezelStyle: NSRoundedBezelStyle];
+    [boton setTitle: title ?: @""];
+    [boton setFont: [NSFont systemFontOfSize: 0]];
+    [boton setTarget: target];
+    [boton setAction: action];
+    [boton sizeToFit];
+    return boton;
+}
+
++ (instancetype) buttonWithTitle: (NSString *) title target: (id) target action: (SEL) action {
+    return [self _buttonWithTitle: title type: NSMomentaryPushInButton target: target action: action];
+}
+
++ (instancetype) buttonWithImage: (NSImage *) image target: (id) target action: (SEL) action {
+    NSButton *boton = [self _buttonWithTitle: @"" type: NSMomentaryPushInButton target: target action: action];
+    [boton setImage: image];
+    [boton setImagePosition: NSImageOnly];
+    [boton sizeToFit];
+    return boton;
+}
+
++ (instancetype) buttonWithTitle: (NSString *) title image: (NSImage *) image target: (id) target action: (SEL) action {
+    NSButton *boton = [self _buttonWithTitle: title type: NSMomentaryPushInButton target: target action: action];
+    [boton setImage: image];
+    [boton setImagePosition: NSImageLeft];
+    [boton sizeToFit];
+    return boton;
+}
+
++ (instancetype) checkboxWithTitle: (NSString *) title target: (id) target action: (SEL) action {
+    return [self _buttonWithTitle: title type: NSSwitchButton target: target action: action];
+}
+
++ (instancetype) radioButtonWithTitle: (NSString *) title target: (id) target action: (SEL) action {
+    return [self _buttonWithTitle: title type: NSRadioButton target: target action: action];
+}
+
 + (Class) cellClass {
     return [NSButtonCell class];
 }

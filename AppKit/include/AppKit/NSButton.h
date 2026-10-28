@@ -66,4 +66,11 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 - (BOOL) performKeyEquivalent: (NSEvent *) event;
 - (void) performClick: sender;
 
+// Fork: constructores de 10.12.
++ (instancetype) buttonWithTitle: (NSString *) title target: (id) target action: (SEL) action;
++ (instancetype) buttonWithImage: (NSImage *) image target: (id) target action: (SEL) action;
++ (instancetype) buttonWithTitle: (NSString *) title image: (NSImage *) image target: (id) target action: (SEL) action;
++ (instancetype) checkboxWithTitle: (NSString *) title target: (id) target action: (SEL) action;
++ (instancetype) radioButtonWithTitle: (NSString *) title target: (id) target action: (SEL) action;
+
 @end
