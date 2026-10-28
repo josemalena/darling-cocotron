@@ -2905,31 +2905,6 @@ static BOOL _allowsAutomaticWindowTabbing;
     return _draggedTypes;
 }
 
-- (void) _setSheetOrigin {
-    NSWindow *sheet = [_sheetContext sheet];
-    NSRect sheetFrame = [sheet frame];
-    NSRect frame = [self frame];
-
-    NSPoint origin;
-    origin.y = frame.origin.y + (frame.size.height - sheetFrame.size.height);
-    origin.x = frame.origin.x +
-               floor((frame.size.width - sheetFrame.size.width) / 2);
-
-    if ([self toolbar] != nil) {
-        if (_menuView != nil)
-            origin.y -= [_menuView frame].size.height;
-
-        origin.y -= [[[self toolbar] _view] frame].size.height;
-
-        // Depending on the final border types used on the toolbar and the
-        // sheets, the sheet placement sometimes looks better with a little
-        // "adjustment"....
-        origin.y++;
-    }
-
-    [sheet setFrameOrigin: origin];
-}
-
 // Fork: la posición de la hoja la pone Muffin (attach-modal-dialogs y el
 // perfil de versión de mint-macos), así que al mover o activar la madre solo
 // se trae la hoja al frente.
@@ -2952,7 +2927,9 @@ static BOOL _allowsAutomaticWindowTabbing;
     [(NSThemeFrame *) [sheet _backgroundView]
             setWindowBorderType: NSWindowSheetBorderType];
 
-    [self _setSheetOrigin];
+    // Fork: sin posición propia. La hoja se mapea donde esté y Muffin la
+    // coloca de una vez según el perfil de versión (Dev-Dock, 0002); si
+    // Cocotron la movía antes, se veía saltar.
     NSRect sheetFrame = [sheet frame];
 
     sheet->_isVisible = YES;

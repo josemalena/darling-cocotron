@@ -630,6 +630,32 @@ static pid_t hostPid(void) {
     _isOpaque = value;
 }
 
+// Fork: ICCCM 4.1.4: la ventana está suelta cuando el gestor le quita WM_STATE
+// o lo pone en WithdrawnState. Sin gestor nunca lo tuvo y sale enseguida.
+// Medio segundo como mucho, para no colgar la app si el gestor no contesta.
+- (void) _waitUntilWithdrawn {
+    Atom wmState = XInternAtom(_display, "WM_STATE", False);
+    for (int i = 0; i < 100; i++) {
+        XSync(_display, False);
+        Atom tipo;
+        int formato;
+        unsigned long n, resto;
+        unsigned char *datos = NULL;
+        BOOL suelta = YES;
+        if (XGetWindowProperty(_display, _window, wmState, 0, 1, False,
+                               wmState, &tipo, &formato, &n, &resto,
+                               &datos) == Success &&
+            datos != NULL) {
+            suelta = n == 0 || ((long *) datos)[0] == WithdrawnState;
+        }
+        if (datos)
+            XFree(datos);
+        if (suelta)
+            return;
+        usleep(5000);
+    }
+}
+
 // Fork: la hoja se declara como las de Fynder y GTK en mint-macos (Fynder
 // c5776ab9): DIALOG, modal, transient de la madre, sin entrada en el Muelle ni
 // en ⌘Tab, y WM_WINDOW_ROLE «mint-macos-hoja» («mint-macos-alerta» si es un
@@ -638,12 +664,21 @@ static pid_t hostPid(void) {
 // así que aquí no se calcula ninguna.
 - (void) declareSheetOfWindow: (X11Window *) parent {
     if (_mapped) {
-        // El tipo y el estado solo se leen al mapear.
-        XUnmapWindow(_display, _window);
+        // El tipo y el estado solo se leen al mapear. Hay que esperar a que el
+        // gestor la suelte: al soltarla borra _NET_WM_STATE, y si eso llega
+        // después de escribirlo aquí se pierde MODAL y la hoja no se pega.
+        XWithdrawWindow(_display, _window, DefaultScreen(_display));
         _mapped = NO;
-        XSync(_display, False);
+        [self _waitUntilWithdrawn];
     }
     _isModal = YES;
+
+    // NSAlert pasa su panel a NSDocModalWindowMask, que aquí se crea sin borde
+    // y con override-redirect: Muffin no la manejaría y quedaría donde
+    // Cocotron la creó. La hoja la maneja el gestor.
+    XSetWindowAttributes xattr;
+    xattr.override_redirect = False;
+    XChangeWindowAttributes(_display, _window, CWOverrideRedirect, &xattr);
 
     Atom tipo = XInternAtom(_display, "_NET_WM_WINDOW_TYPE_DIALOG", False);
     XChangeProperty(_display, _window,
@@ -673,8 +708,8 @@ static pid_t hostPid(void) {
 - (void) sheetOrderFrontFromFrame: (NSRect) frame
                       aboveWindow: (CGWindow *) aboveWindow
 {
+    // Sin XMoveResizeWindow: el tamaño ya lo tiene y la posición es de Muffin.
     [self declareSheetOfWindow: (X11Window *) aboveWindow];
-    [self setFrame: frame];
     [self ensureMapped];
 }
 
