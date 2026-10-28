@@ -19,6 +19,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 #import "NSCustomObject.h"
 #import "NSIBObjectData.h"
+#import "NSNibArchive.h"
 #import "NSNibHelpConnector.h"
 #import <AppKit/NSApplication.h>
 #import <AppKit/NSMenu.h>
@@ -177,9 +178,20 @@ NSString *const NSNibTopLevelObjects = @"NSNibTopLevelObjects";
         NSArray *topLevelObjects;
 
         if (_flags._isKeyed) {
+            // Fork: un NIBArchive (ibtool de Xcode 10 en adelante) se pasa
+            // primero a la forma de NSKeyedArchiver.
+            NSData *keyedData = _data;
+            if (NSNibArchiveIsArchive(_data)) {
+                keyedData = NSNibArchiveCreateKeyedArchiveData(_data);
+                if (keyedData == nil) {
+                    NSLog(@"NSNib: no se pudo leer el NIBArchive");
+                    return NO;
+                }
+            }
+
             NSKeyedUnarchiver *keyed;
             unarchiver = keyed = [[[NSKeyedUnarchiver alloc]
-                    initForReadingWithData: _data] autorelease];
+                    initForReadingWithData: keyedData] autorelease];
             [keyed setDelegate: self];
 
             /*
