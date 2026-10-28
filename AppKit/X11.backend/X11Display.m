@@ -934,6 +934,19 @@ static Window panelParentWindow(NSSavePanel *panel) {
     return [platform respondsToSelector: @selector(windowHandle)] ? [platform windowHandle] : None;
 }
 
+// Como en macOS, tras el OK el panel queda en la carpeta donde se eligió, y
+// la app la recuerda: el próximo panel arranca ahí (NSSavePanel la lee de
+// NSNavLastRootDirectory, que NSDocumentController también escribe con la
+// carpeta del panel).
+static void recordarCarpeta(NSSavePanel *panel, NSString *path) {
+    NSString *carpeta = [path stringByDeletingLastPathComponent];
+    if (![carpeta length])
+        return;
+    [panel setDirectory: carpeta];
+    [[NSUserDefaults standardUserDefaults] setObject: carpeta
+                                              forKey: @"NSNavLastRootDirectory"];
+}
+
 - (int) savePanel: (NSSavePanel *) savePanel
         runModalForDirectory: (NSString *) directory
                         file: (NSString *) file
@@ -950,6 +963,7 @@ static Window panelParentWindow(NSSavePanel *panel) {
     if (path == nil)
         return NSCancelButton;
     [savePanel _setFilename: path];
+    recordarCarpeta(savePanel, path);
     return NSOKButton;
 }
 
@@ -969,6 +983,7 @@ static Window panelParentWindow(NSSavePanel *panel) {
     if (paths == nil)
         return NSCancelButton;
     [openPanel _setFilenames: paths];
+    recordarCarpeta(openPanel, [paths firstObject]);
     return NSOKButton;
 }
 
@@ -996,8 +1011,10 @@ static Window panelParentWindow(NSSavePanel *panel) {
                                              parent: parent
                                          completion: ^(NSArray *paths) {
             [madre _setBlockedByExternalSheet: NO];
-            if (paths != nil)
+            if (paths != nil) {
                 [openPanel _setFilenames: paths];
+                recordarCarpeta(openPanel, [paths firstObject]);
+            }
             if (avisar)
                 avisar(paths != nil ? NSOKButton : NSCancelButton);
         }];
@@ -1013,8 +1030,10 @@ static Window panelParentWindow(NSSavePanel *panel) {
                                              parent: parent
                                          completion: ^(NSString *path) {
             [madre _setBlockedByExternalSheet: NO];
-            if (path != nil)
+            if (path != nil) {
                 [panel _setFilename: path];
+                recordarCarpeta(panel, path);
+            }
             if (avisar)
                 avisar(path != nil ? NSOKButton : NSCancelButton);
         }];

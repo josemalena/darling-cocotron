@@ -38,7 +38,17 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     _dialogTitle = @"Save";
     _nameFieldStringValue = @"";
     _filename = @"";
-    _directory = [NSHomeDirectory() copy];
+    // Fork: como en macOS, arranca en la última carpeta usada en esta app
+    // (la guardan NSDocument y el backend al elegir); si no hay, en el home.
+    NSString *ultima = [[NSUserDefaults standardUserDefaults]
+            stringForKey: @"NSNavLastRootDirectory"];
+    BOOL esCarpeta = NO;
+    if (ultima == nil ||
+        ![[NSFileManager defaultManager] fileExistsAtPath: ultima
+                                              isDirectory: &esCarpeta] ||
+        !esCarpeta)
+        ultima = NSHomeDirectory();
+    _directory = [ultima copy];
     _requiredFileType = @"";
     _treatsFilePackagesAsDirectories = NO;
     _accessoryView = nil;
