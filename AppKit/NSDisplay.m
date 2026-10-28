@@ -283,6 +283,12 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     return NO;
 }
 
+- (id) beginPanel: (NSSavePanel *) panel
+        completionHandler: (void (^)(NSModalResponse result)) handler
+{
+    return nil;
+}
+
 - (int) savePanel: (NSSavePanel *) savePanel
         runModalForDirectory: (NSString *) directory
                         file: (NSString *) file

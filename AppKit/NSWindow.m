@@ -2328,9 +2328,12 @@ static BOOL _allowsAutomaticWindowTabbing;
                                                event coreGraphicsEvent]];
             return;
         }
+    }
 
-        // Fork: como en AppKit, la madre no recibe ratón ni teclado mientras
-        // tiene una hoja; lo demás (pintar, mover, cambiar de tamaño) sigue.
+    // Fork: como en AppKit, la madre no recibe ratón ni teclado mientras
+    // tiene una hoja, propia o de otro proceso (el selector de Fynder); lo
+    // demás (pintar, mover, cambiar de tamaño) sigue.
+    if (_sheetContext != nil || [self _isBlockedByExternalSheet]) {
         switch ([event type]) {
         case NSLeftMouseDown:
         case NSLeftMouseUp:
@@ -2987,6 +2990,18 @@ static BOOL _allowsAutomaticWindowTabbing;
 // mientras otra está abierta en la misma madre, y la muestra cuando la primera
 // cierra. La cola vive en la madre como objeto asociado.
 static char NSWindowHojasEnCola;
+static char NSWindowHojaDeFuera;
+
+// Fork: la madre de un selector de Fynder como hoja. La hoja es de otro
+// proceso, así que no hay _sheetContext; igual no recibe ratón ni teclado.
+- (void) _setBlockedByExternalSheet: (BOOL) blocked {
+    objc_setAssociatedObject(self, &NSWindowHojaDeFuera, blocked ? [NSNumber numberWithBool: YES] : nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (BOOL) _isBlockedByExternalSheet {
+    return objc_getAssociatedObject(self, &NSWindowHojaDeFuera) != nil;
+}
 static char NSWindowEstiloDeBarra;
 
 - (NSMutableArray *) _sheetQueue {

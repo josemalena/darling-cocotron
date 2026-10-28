@@ -93,6 +93,12 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
                         file: (NSString *) file
                        types: (NSArray *) types;
 
+// Fork: el panel sin esperar (begin…). Devuelve el pedido en curso, que
+// responde a -close, o nil si esta pantalla no lo sabe hacer; entonces el
+// panel usa runModal.
+- (id) beginPanel: (NSSavePanel *) panel
+        completionHandler: (void (^)(NSModalResponse result)) handler;
+
 - (NSPoint) mouseLocation;
 - (NSUInteger) currentModifierFlags;
 

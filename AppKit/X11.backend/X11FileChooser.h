@@ -24,7 +24,14 @@
 #import <Foundation/Foundation.h>
 #import <X11/Xlib.h>
 
-@interface X11FileChooser : NSObject
+@interface X11FileChooser : NSObject {
+    // Un pedido en curso (beginOpen…/beginSave…): la conexión de libdbus,
+    // la ruta del Request, el bloque y el temporizador que espera la Response.
+    void *_connection;
+    NSString *_handle;
+    id _completion;
+    NSTimer *_timer;
+}
 
 // Si hay quien atienda el portal en el bus de la sesión.
 + (BOOL) isAvailable;
@@ -47,5 +54,28 @@
                    directory: (NSString *) directory
                         name: (NSString *) name
                       parent: (Window) parent;
+
+// Fork: sin esperar, como NSSavePanel begin… en macOS. Vuelven enseguida
+// con el pedido (nil si no se pudo pedir) y el bloque llega después, en el
+// hilo principal, con las rutas o nil si se canceló.
++ (X11FileChooser *) beginOpenWithTitle: (NSString *) title
+                                 prompt: (NSString *) prompt
+                                  types: (NSArray *) types
+                              directory: (NSString *) directory
+                               multiple: (BOOL) multiple
+                            directories: (BOOL) directories
+                                 parent: (Window) parent
+                             completion: (void (^)(NSArray *paths)) completion;
+
++ (X11FileChooser *) beginSaveWithTitle: (NSString *) title
+                                 prompt: (NSString *) prompt
+                                  types: (NSArray *) types
+                              directory: (NSString *) directory
+                                   name: (NSString *) name
+                                 parent: (Window) parent
+                             completion: (void (^)(NSString *path)) completion;
+
+// Cierra el selector (Request.Close) y llama al bloque con nil.
+- (void) close;
 
 @end

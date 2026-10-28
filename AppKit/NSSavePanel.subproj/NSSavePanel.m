@@ -25,6 +25,11 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <AppKit/NSSavePanel.h>
 #import <AppKit/NSView.h>
 
+@interface NSSavePanel (OpcionesDelPanel)
+- (void) _setPanelOption: (id) value forKey: (NSString *) key;
+- (id) _panelOptionForKey: (NSString *) key;
+@end
+
 @implementation NSSavePanel
 
 @synthesize showsHiddenFiles=_showsHiddenFiles;
@@ -127,10 +132,40 @@ static NSSavePanel *_newPanel = nil;
 
 // Fork: con el selector del sistema (que ya es modal) alcanza con correrlo y
 // avisar al terminar. Sirve también para NSOpenPanel.
+// Fork: con el selector del sistema, vuelve enseguida y el bloque llega
+// cuando el usuario escoge o cancela, como en macOS. Sin él, como antes.
 - (void) beginWithCompletionHandler: (void (^)(NSModalResponse result)) handler {
+    NSDisplay *display = [NSDisplay currentDisplay];
+    if ([display implementsCustomPanelForClass: [self class]]) {
+        void (^avisar)(NSModalResponse) = [[handler copy] autorelease];
+        id pedido = [display beginPanel: self completionHandler: ^(NSModalResponse result) {
+            [self _setPanelOption: nil forKey: @"pedido"];
+            if (avisar)
+                avisar(result);
+        }];
+        if (pedido != nil) {
+            [self _setPanelOption: pedido forKey: @"pedido"];
+            return;
+        }
+    }
     NSModalResponse result = [self runModal];
     if (handler)
         handler(result);
+}
+
+// Fork: desde la app, cancel: cierra el selector del sistema si está abierto.
+- (void) cancel: (id) sender {
+    id pedido = [self _panelOptionForKey: @"pedido"];
+    if (pedido != nil)
+        [pedido close];
+    else
+        [self _cancel: sender];
+}
+
+// ok: no puede escoger por el usuario en el selector de otro proceso.
+- (void) ok: (id) sender {
+    if ([self _panelOptionForKey: @"pedido"] == nil)
+        [self _selectFile: sender];
 }
 
 // Fork: como hoja de la ventana; el selector del sistema sale encima de ella.
@@ -437,6 +472,11 @@ static char NSSavePanelOpciones;
 
 - (NSArray *) tagNames {
     return [self _panelOptionForKey: @"tagNames"];
+}
+
+// El selector de Fynder siempre sale completo, con el navegador de archivos.
+- (BOOL) isExpanded {
+    return YES;
 }
 
 - (void) setAccessoryViewDisclosed: (BOOL) value {

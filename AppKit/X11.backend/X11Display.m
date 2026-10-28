@@ -23,6 +23,7 @@
 #import <AppKit/NSOpenPanel.h>
 #import <AppKit/NSSavePanel.h>
 #import "X11Display.h"
+#import <AppKit/NSWindow-Private.h>
 #import "NSEvent_mouse.h"
 #import "X11Cursor.h"
 #import "X11Pasteboard.h"
@@ -969,6 +970,58 @@ static Window panelParentWindow(NSSavePanel *panel) {
         return NSCancelButton;
     [openPanel _setFilenames: paths];
     return NSOKButton;
+}
+
+// Fork: como en macOS, el panel no bloquea: el selector de Fynder sale y la
+// respuesta llega por el run loop. Mientras es hoja, la madre no recibe
+// ratón ni teclado (el selector es de otro proceso, como el NSRemoteView de
+// macOS).
+- (id) beginPanel: (NSSavePanel *) panel
+        completionHandler: (void (^)(NSModalResponse result)) handler
+{
+    NSWindow *madre = [panel _sheetWindow];
+    Window parent = panelParentWindow(panel);
+    void (^avisar)(NSModalResponse) = [[handler copy] autorelease];
+    X11FileChooser *pedido;
+
+    if ([panel isKindOfClass: [NSOpenPanel class]]) {
+        NSOpenPanel *openPanel = (NSOpenPanel *) panel;
+        pedido = [X11FileChooser beginOpenWithTitle: [openPanel title]
+                                             prompt: [openPanel prompt]
+                                              types: [openPanel allowedFileTypes]
+                                          directory: [openPanel directory]
+                                           multiple: [openPanel allowsMultipleSelection]
+                                        directories: [openPanel canChooseDirectories] &&
+                                                     ![openPanel canChooseFiles]
+                                             parent: parent
+                                         completion: ^(NSArray *paths) {
+            [madre _setBlockedByExternalSheet: NO];
+            if (paths != nil)
+                [openPanel _setFilenames: paths];
+            if (avisar)
+                avisar(paths != nil ? NSOKButton : NSCancelButton);
+        }];
+    } else {
+        NSString *name = [panel nameFieldStringValue];
+        if (![name length])
+            name = [[panel filename] lastPathComponent];
+        pedido = [X11FileChooser beginSaveWithTitle: [panel title]
+                                             prompt: [panel prompt]
+                                              types: [panel allowedFileTypes]
+                                          directory: [panel directory]
+                                               name: name
+                                             parent: parent
+                                         completion: ^(NSString *path) {
+            [madre _setBlockedByExternalSheet: NO];
+            if (path != nil)
+                [panel _setFilename: path];
+            if (avisar)
+                avisar(path != nil ? NSOKButton : NSCancelButton);
+        }];
+    }
+    if (pedido != nil)
+        [madre _setBlockedByExternalSheet: YES];
+    return pedido;
 }
 
 - (NSPoint) mouseLocation {

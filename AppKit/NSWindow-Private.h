@@ -56,6 +56,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 // Fork: la cola de hojas de beginSheet:completionHandler:.
 - (void) _beginNextQueuedSheet;
 - (NSSheetContext *) _removeQueuedSheet: (NSWindow *) sheet;
+- (void) _setBlockedByExternalSheet: (BOOL) blocked;
+- (BOOL) _isBlockedByExternalSheet;
 - (void) _attachDrawer: (NSDrawer *) drawer;
 - (void) _detachDrawer: (NSDrawer *) drawer;
 - (NSView *) _backgroundView;

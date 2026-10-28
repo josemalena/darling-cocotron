@@ -34,6 +34,8 @@
 // en X11DBusMenu.m. Conexión privada: no se mezcla con la del menú global.
 
 #import "X11FileChooser.h"
+#import <AppKit/NSApplication.h>
+#import <AppKit/NSPanel.h>
 #include <stdint.h>
 #include <string.h>
 #include <unistd.h>
@@ -83,6 +85,8 @@ extern void dbus_connection_set_exit_on_disconnect(DBusConnection *connection, d
 extern void dbus_connection_close(DBusConnection *connection);
 extern void dbus_connection_unref(DBusConnection *connection);
 extern dbus_bool_t dbus_connection_read_write(DBusConnection *connection, int timeout_milliseconds);
+extern dbus_bool_t dbus_connection_send(DBusConnection *connection, DBusMessage *message, uint32_t *serial);
+extern void dbus_connection_flush(DBusConnection *connection);
 extern DBusMessage *dbus_connection_pop_message(DBusConnection *connection);
 extern DBusMessage *dbus_connection_send_with_reply_and_block(DBusConnection *connection, DBusMessage *message,
                                                               int timeout_milliseconds, DBusError *error);
@@ -274,15 +278,17 @@ static NSArray *pathsFromResults(DBusMessageIter *results) {
     return paths;
 }
 
-// Llama al método y espera su Response. nil si se canceló o falló.
-static NSArray *askPortal(const char *method, NSString *title, Window parent,
-                          void (^options)(DBusMessageIter *dict)) {
+// Manda el pedido (OpenFile o SaveFile) y deja la conexión escuchando la
+// Response de su Request. Devuelve la conexión, o NULL si no se pudo pedir;
+// en *handle queda la ruta del Request.
+static DBusConnection *sendRequest(const char *method, NSString *title, Window parent,
+                                   void (^options)(DBusMessageIter *dict), NSString **handle) {
     DBusError error;
     dbus_error_init(&error);
     DBusConnection *connection = dbus_bus_get_private(DBUS_BUS_SESSION, &error);
     if (connection == NULL) {
         dbus_error_free(&error);
-        return nil;
+        return NULL;
     }
     dbus_connection_set_exit_on_disconnect(connection, 0);
 
@@ -290,9 +296,9 @@ static NSArray *askPortal(const char *method, NSString *title, Window parent,
     NSString *sender = [[NSString stringWithUTF8String: dbus_bus_get_unique_name(connection)]
             substringFromIndex: 1];
     sender = [sender stringByReplacingOccurrencesOfString: @"." withString: @"_"];
-    NSString *handle = [NSString stringWithFormat: @"%s/request/%@/%@", PortalPath, sender, token];
+    *handle = [NSString stringWithFormat: @"%s/request/%@/%@", PortalPath, sender, token];
     NSString *rule = [NSString stringWithFormat:
-            @"type='signal',interface='%s',member='Response',path='%@'", RequestInterface, handle];
+            @"type='signal',interface='%s',member='Response',path='%@'", RequestInterface, *handle];
     dbus_bus_add_match(connection, [rule UTF8String], &error);
     dbus_error_free(&error);
 
@@ -309,37 +315,62 @@ static NSArray *askPortal(const char *method, NSString *title, Window parent,
 
     DBusMessage *reply = dbus_connection_send_with_reply_and_block(connection, call, 10000, &error);
     dbus_message_unref(call);
-    NSArray *result = nil;
-    if (reply != NULL) {
-        dbus_message_unref(reply);
-        // Se espera la respuesta sin límite: el usuario se toma su tiempo.
-        BOOL done = NO;
-        while (!done && dbus_connection_read_write(connection, 200)) {
-            DBusMessage *message;
-            while (!done && (message = dbus_connection_pop_message(connection)) != NULL) {
-                const char *path = dbus_message_get_path(message);
-                if (dbus_message_is_signal(message, RequestInterface, "Response") && path != NULL &&
-                    strcmp(path, [handle UTF8String]) == 0) {
-                    DBusMessageIter iter;
-                    uint32_t code = 2;
-                    if (dbus_message_iter_init(message, &iter) &&
-                        dbus_message_iter_get_arg_type(&iter) == DBUS_TYPE_UINT32) {
-                        dbus_message_iter_get_basic(&iter, &code);
-                        dbus_message_iter_next(&iter);
-                        if (code == 0 && dbus_message_iter_get_arg_type(&iter) == DBUS_TYPE_ARRAY)
-                            result = pathsFromResults(&iter);
-                    }
-                    done = YES;
-                }
-                dbus_message_unref(message);
-            }
-        }
-    } else {
+    if (reply == NULL) {
         NSLog(@"X11FileChooser: %s: %s", method, error.message ? error.message : "sin respuesta");
+        dbus_error_free(&error);
+        dbus_connection_close(connection);
+        dbus_connection_unref(connection);
+        return NULL;
     }
+    dbus_message_unref(reply);
     dbus_error_free(&error);
+    return connection;
+}
+
+// Lee lo que haya llegado sin esperar más de `ms`. YES si llegó la Response
+// del Request (en *paths, las rutas si se escogió algo).
+static BOOL readResponse(DBusConnection *connection, NSString *handle, int ms, NSArray **paths) {
+    BOOL done = NO;
+    if (!dbus_connection_read_write(connection, ms))
+        return YES; // se cayó el bus: no va a llegar
+    DBusMessage *message;
+    while (!done && (message = dbus_connection_pop_message(connection)) != NULL) {
+        const char *path = dbus_message_get_path(message);
+        if (dbus_message_is_signal(message, RequestInterface, "Response") && path != NULL &&
+            strcmp(path, [handle UTF8String]) == 0) {
+            DBusMessageIter iter;
+            uint32_t code = 2;
+            if (dbus_message_iter_init(message, &iter) &&
+                dbus_message_iter_get_arg_type(&iter) == DBUS_TYPE_UINT32) {
+                dbus_message_iter_get_basic(&iter, &code);
+                dbus_message_iter_next(&iter);
+                if (code == 0 && dbus_message_iter_get_arg_type(&iter) == DBUS_TYPE_ARRAY)
+                    *paths = pathsFromResults(&iter);
+            }
+            done = YES;
+        }
+        dbus_message_unref(message);
+    }
+    return done;
+}
+
+static void closeConnection(DBusConnection *connection) {
     dbus_connection_close(connection);
     dbus_connection_unref(connection);
+}
+
+// Llama al método y espera su Response. nil si se canceló o falló.
+static NSArray *askPortal(const char *method, NSString *title, Window parent,
+                          void (^options)(DBusMessageIter *dict)) {
+    NSString *handle = nil;
+    DBusConnection *connection = sendRequest(method, title, parent, options, &handle);
+    if (connection == NULL)
+        return nil;
+    NSArray *result = nil;
+    // Se espera la respuesta sin límite: el usuario se toma su tiempo.
+    while (!readResponse(connection, handle, 200, &result))
+        ;
+    closeConnection(connection);
     return [result count] ? result : nil;
 }
 
@@ -400,6 +431,120 @@ static NSArray *askPortal(const char *method, NSString *title, Window parent,
             addPathOption(dict, "current_folder", folder);
     });
     return [paths firstObject];
+}
+
+// --- Sin esperar --------------------------------------------------------------
+
+// Fork: como en macOS, begin… vuelve enseguida y la respuesta llega después:
+// un temporizador del run loop lee la conexión cada 50 ms (también en los
+// modos modal y de seguimiento, para que no se pierda mientras otra cosa
+// corre) y llama al bloque en el hilo principal.
+- (instancetype) _initWithConnection: (DBusConnection *) connection
+                              handle: (NSString *) handle
+                          completion: (void (^)(NSArray *paths)) completion
+{
+    self = [super init];
+    _connection = connection;
+    _handle = [handle copy];
+    _completion = [completion copy];
+    _timer = [[NSTimer timerWithTimeInterval: 0.05
+                                      target: self
+                                    selector: @selector(_poll:)
+                                    userInfo: nil
+                                     repeats: YES] retain];
+    for (NSString *mode in @[ NSDefaultRunLoopMode, NSModalPanelRunLoopMode, NSEventTrackingRunLoopMode ])
+        [[NSRunLoop currentRunLoop] addTimer: _timer forMode: mode];
+    // El temporizador retiene a este objeto hasta que llegue la respuesta.
+    return self;
+}
+
+- (void) dealloc {
+    [_handle release];
+    [_completion release];
+    [_timer release];
+    [super dealloc];
+}
+
+- (void) _finishWithPaths: (NSArray *) paths {
+    if (_connection == NULL)
+        return;
+    [[self retain] autorelease];
+    [_timer invalidate];
+    closeConnection(_connection);
+    _connection = NULL;
+    void (^completion)(NSArray *) = [_completion autorelease];
+    _completion = nil;
+    completion([paths count] ? paths : nil);
+}
+
+- (void) _poll: (NSTimer *) timer {
+    NSArray *paths = nil;
+    if (_connection != NULL && readResponse(_connection, _handle, 0, &paths))
+        [self _finishWithPaths: paths];
+}
+
+- (void) close {
+    if (_connection == NULL)
+        return;
+    // Request.Close cierra el selector; la Response ya no llega.
+    DBusMessage *call = dbus_message_new_method_call(PortalName, [_handle UTF8String], RequestInterface, "Close");
+    dbus_connection_send(_connection, call, NULL);
+    dbus_connection_flush(_connection);
+    dbus_message_unref(call);
+    [self _finishWithPaths: nil];
+}
+
++ (X11FileChooser *) beginOpenWithTitle: (NSString *) title
+                                 prompt: (NSString *) prompt
+                                  types: (NSArray *) types
+                              directory: (NSString *) directory
+                               multiple: (BOOL) multiple
+                            directories: (BOOL) directories
+                                 parent: (Window) parent
+                             completion: (void (^)(NSArray *paths)) completion
+{
+    NSString *folder = hostPathForDarlingPath(directory);
+    NSString *handle = nil;
+    DBusConnection *connection = sendRequest("OpenFile", title, parent, ^(DBusMessageIter *dict) {
+        addBoolOption(dict, "multiple", multiple);
+        addBoolOption(dict, "directory", directories);
+        if ([prompt length])
+            addStringOption(dict, "accept_label", prompt);
+        if (!directories)
+            addFilterOptions(dict, types);
+        if (folder != nil)
+            addPathOption(dict, "current_folder", folder);
+    }, &handle);
+    if (connection == NULL)
+        return nil;
+    return [[[self alloc] _initWithConnection: connection handle: handle completion: completion] autorelease];
+}
+
++ (X11FileChooser *) beginSaveWithTitle: (NSString *) title
+                                 prompt: (NSString *) prompt
+                                  types: (NSArray *) types
+                              directory: (NSString *) directory
+                                   name: (NSString *) name
+                                 parent: (Window) parent
+                             completion: (void (^)(NSString *path)) completion
+{
+    NSString *folder = hostPathForDarlingPath(directory);
+    NSString *handle = nil;
+    DBusConnection *connection = sendRequest("SaveFile", title, parent, ^(DBusMessageIter *dict) {
+        if ([prompt length])
+            addStringOption(dict, "accept_label", prompt);
+        addFilterOptions(dict, types);
+        if ([name length])
+            addStringOption(dict, "current_name", name);
+        if (folder != nil)
+            addPathOption(dict, "current_folder", folder);
+    }, &handle);
+    if (connection == NULL)
+        return nil;
+    void (^copia)(NSString *) = [[completion copy] autorelease];
+    return [[[self alloc] _initWithConnection: connection handle: handle completion: ^(NSArray *paths) {
+        copia([paths firstObject]);
+    }] autorelease];
 }
 
 @end

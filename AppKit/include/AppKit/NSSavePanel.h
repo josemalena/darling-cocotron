@@ -105,6 +105,7 @@ enum {
 @property BOOL showsTagField;
 @property(copy) NSArray *tagNames;
 @property(getter=isAccessoryViewDisclosed) BOOL accessoryViewDisclosed;
+@property(readonly, getter=isExpanded) BOOL expanded;
 @property BOOL canCreateDirectories;
 @property BOOL allowsOtherFileTypes;
 - (NSWindow *) _sheetWindow;
