@@ -458,9 +458,16 @@ set(AppKit_sources
 	NSScrubber.m
 	NSScrubberItemView.m
 	NSUserInterfaceItemIdentification.m
+
+	# Fork: Assets.car (CarReader.c es C puro, se puede probar en Linux)
+	NSAssetCatalog.subproj/NSAssetCatalog.m
+	NSAssetCatalog.subproj/CarReader.c
 )
 
 set_source_files_properties(${AppKit_sources} LANGUAGE C)
+# Los -include de Foundation de arriba no compilan como C.
+set_source_files_properties(NSAssetCatalog.subproj/CarReader.c
+	PROPERTIES COMPILE_OPTIONS "-xobjective-c")
 
 set(DYLIB_COMPAT_VERSION "45.0.0")
 set(DYLIB_CURRENT_VERSION "1499.11.0")
@@ -557,6 +564,7 @@ add_framework(AppKit
 		fontconfig
 		jpeg png tiff
 		CoreServices
+		compression
 )
 
 reexport(AppKit Foundation ${CMAKE_BINARY_DIR}/src/external/foundation/Foundation)

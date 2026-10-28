@@ -29,6 +29,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <AppKit/NSPasteboard.h>
 #import <AppKit/NSRaise.h>
 #import <Foundation/NSKeyedArchiver.h>
+#import "NSAssetCatalog.subproj/NSAssetCatalog.h"
 
 NSImageName const NSImageNameActionTemplate = @"NSActionTemplate";
 NSImageName const NSImageNameAddTemplate = @"NSAddTemplate";
@@ -363,6 +364,14 @@ NSImageName const NSImageNameTouchBarVolumeUpTemplate =
                     break;
                 }
             }
+        }
+
+        // Fork: si no hay archivo suelto, el Assets.car del bundle.
+        for (i = 0; image == nil && i < count; i++) {
+            NSAssetCatalog *catalog = [NSAssetCatalog
+                    catalogForBundle: [bundles objectAtIndex: i]];
+            image = [catalog imageNamed: name];
+            [image setName: name];
         }
     }
 
