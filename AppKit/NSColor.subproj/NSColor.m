@@ -1015,9 +1015,12 @@ static void releasePatternInfo(void *info) {
     return nil;
 }
 
+// Fork: como en AppKit, es la variante con device: nil. NSColor_CGColor solo
+// define esa, y llamar a esta lanzaba una excepción en cada mezcla de colores
+// (blendedColorWithFraction:, al iluminar un botón de Calculator) que se comía
+// el evento: ni los clics ni ⌘Q llegaban.
 - (NSColor *) colorUsingColorSpaceName: (NSColorSpaceName) colorSpace {
-    NSInvalidAbstractInvocation();
-    return nil;
+    return [self colorUsingColorSpaceName: colorSpace device: nil];
 }
 
 - (NSColor *) colorUsingColorSpaceName: (NSColorSpaceName) colorSpace
