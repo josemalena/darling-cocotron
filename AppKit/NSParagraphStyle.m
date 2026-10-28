@@ -99,7 +99,12 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
         _lineHeightMultiple = [coder decodeFloatForKey: @"LineHeightMultiple"];
         _lineSpacing = [coder decodeFloatForKey: @"LineSpacing"];
         _defaultTabInterval = [coder decodeFloatForKey: @"DefaultTabInterval"];
-        _tabStops = [[coder decodeObjectForKey: @"Tabs"] retain];
+        // Fork: NSMutableParagraphStyle edita _tabStops en su sitio; un
+        // arreglo decodificado o copiado es inmutable y setTabStops: lanzaba
+        // «attempting to mutate an immutable object» (TextEdit al abrir un .txt).
+        _tabStops = [[coder decodeObjectForKey: @"Tabs"] mutableCopy];
+        if (_tabStops == nil)
+            _tabStops = [[NSMutableArray alloc] init];
         _hyphenationFactor = [coder decodeFloatForKey: @"HyphenationFactor"];
         _tighteningFactorForTruncation =
                 [coder decodeFloatForKey: @"TighteningFactor"];
@@ -134,7 +139,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     _lineHeightMultiple = other->_lineHeightMultiple;
     _lineSpacing = other->_lineSpacing;
     _defaultTabInterval = other->_defaultTabInterval;
-    _tabStops = [other->_tabStops copy];
+    _tabStops = [other->_tabStops mutableCopy];
     _hyphenationFactor = other->_hyphenationFactor;
     _tighteningFactorForTruncation = other->_tighteningFactorForTruncation;
     return self;
