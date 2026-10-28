@@ -462,11 +462,15 @@ set(AppKit_sources
 	# Fork: Assets.car (CarReader.c es C puro, se puede probar en Linux)
 	NSAssetCatalog.subproj/NSAssetCatalog.m
 	NSAssetCatalog.subproj/CarReader.c
+
+	# Fork: Auto Layout (LayoutSolver.c es C puro, se puede probar en Linux)
+	NSAutoLayout.subproj/NSAutoLayoutEngine.m
+	NSAutoLayout.subproj/LayoutSolver.c
 )
 
 set_source_files_properties(${AppKit_sources} LANGUAGE C)
 # Los -include de Foundation de arriba no compilan como C.
-set_source_files_properties(NSAssetCatalog.subproj/CarReader.c
+set_source_files_properties(NSAssetCatalog.subproj/CarReader.c NSAutoLayout.subproj/LayoutSolver.c
 	PROPERTIES COMPILE_OPTIONS "-xobjective-c")
 
 set(DYLIB_COMPAT_VERSION "45.0.0")

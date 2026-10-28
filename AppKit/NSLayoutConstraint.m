@@ -19,5 +19,8 @@
 
 #import <AppKit/NSLayoutConstraint.h>
 
-const CGFloat NSViewNoInstrinsicMetric = 0xbff0000000000000;
-const CGFloat NSViewNoIntrinsicMetric = 0xbff0000000000000;
+// Fork: era 0xbff0000000000000, el patrón de bits de -1.0 escrito como
+// entero, que C convertía a un número enorme. La clase NSLayoutConstraint
+// está en Foundation.
+const CGFloat NSViewNoInstrinsicMetric = -1;
+const CGFloat NSViewNoIntrinsicMetric = -1;

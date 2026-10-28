@@ -45,6 +45,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <AppKit/NSWindowAnimationContext.h>
 #import <ApplicationServices/ApplicationServices.h>
 #import <CoreGraphics/CGWindow.h>
+#import "NSAutoLayout.subproj/NSAutoLayoutEngine.h"
 
 const NSNotificationName NSWindowDidBecomeKeyNotification =
         @"NSWindowDidBecomeKeyNotification";
@@ -1969,7 +1970,17 @@ static BOOL _allowsAutomaticWindowTabbing;
     }
 }
 
+// Fork: Auto Layout antes de dibujar (NSAutoLayout.subproj).
+- (void) layoutIfNeeded {
+    NSAutoLayoutLayoutIfNeeded(self, _backgroundView);
+}
+
+- (void) updateConstraintsIfNeeded {
+    NSAutoLayoutLayoutIfNeeded(self, _backgroundView);
+}
+
 - (void) displayIfNeeded {
+    [self layoutIfNeeded];
     if (![self isVisible] || [self isMiniaturized] ||
         ![self viewsNeedDisplay]) {
         return;
@@ -2001,6 +2012,7 @@ static BOOL _allowsAutomaticWindowTabbing;
     // fix is to not display when we aren't visible, displayIfNeeded does this
     // already so it makes sense. The underlying problem should be fixed too
     // though.
+    [self layoutIfNeeded];
     if (![self isVisible]) {
         // If we were asked to display and weren't visible, mark it for display
         [_backgroundView setNeedsDisplay: YES];

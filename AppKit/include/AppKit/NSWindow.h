@@ -607,6 +607,9 @@ APPKIT_EXPORT const NSNotificationName NSWindowDidExposeNotification;
 - (void) runToolbarCustomizationPalette: sender;
 - (void) toggleFullScreen: (id) sender;
 
+- (void) layoutIfNeeded;
+- (void) updateConstraintsIfNeeded;
+
 @end
 
 @protocol NSWindowDelegate <NSObject>

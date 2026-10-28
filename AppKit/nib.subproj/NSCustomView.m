@@ -20,6 +20,10 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <Foundation/NSKeyedArchiver.h>
 #import <Foundation/NSString.h>
 
+@interface NSView (NSCustomViewAutoLayout)
+- (void) _decodeAutoLayoutWithCoder: (NSCoder *) coder;
+@end
+
 @implementation NSCustomView
 
 - (id) initWithCoder: (NSCoder *) coder {
@@ -38,6 +42,10 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
                 frame.size = [coder decodeSizeForKey: @"NSFrameSize"];
 
             NSView *newView = [[class alloc] initWithFrame: frame];
+            // Fork: lo que se decodifica desde aquí (subvistas, restricciones)
+            // y apunta a esta vista tiene que recibir la vista nueva, no este
+            // objeto provisional, que se libera al final.
+            [(NSKeyedUnarchiver *) coder replaceObject: self withObject: newView];
             if ([coder containsValueForKey: @"NSvFlags"]) {
                 unsigned vFlags = [coder decodeIntForKey: @"NSvFlags"];
 
@@ -72,6 +80,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
             [newView setLayerContentsRedrawPolicy:
                              [coder decodeIntegerForKey: @"NSViewLayerContentsR"
                                                          @"edrawPolicy"]];
+            // Fork: las restricciones y prioridades de Auto Layout.
+            [newView _decodeAutoLayoutWithCoder: coder];
             [self release];
             return (NSCustomView*)newView;
         }

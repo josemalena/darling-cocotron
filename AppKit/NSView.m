@@ -46,6 +46,13 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <QuartzCore/CALayerContext.h>
 #import <QuartzCore/CATransaction.h>
 #import <AppKit/NSLayoutConstraint.h>
+#import <AppKit/NSLayoutAnchor.h>
+#import <objc/runtime.h>
+#import "NSAutoLayout.subproj/NSAutoLayoutEngine.h"
+
+@interface NSLayoutConstraint (NSViewPrivate)
+- (void) _setActiveFlag: (BOOL) active;
+@end
 
 @class IBMetricsTable;
 
@@ -206,8 +213,8 @@ typedef struct __VFlags {
 - initWithCoder: (NSCoder *) coder {
     [super initWithCoder: coder];
 
-    // TODO: decode this
     _translatesAutoresizingMaskIntoConstraints = YES;
+    [self _setDefaultLayoutPriorities];
 
     if ([coder allowsKeyedCoding]) {
         NSKeyedUnarchiver *keyed = (NSKeyedUnarchiver *) coder;
@@ -279,7 +286,8 @@ typedef struct __VFlags {
         [self setCanDrawConcurrently:
                         [keyed decodeBoolForKey: @"NSViewCanDrawConcurrently"]];
 
-        // TODO: NSViewConstraints, NSViewLayoutGuides, ...
+        [self _decodeAutoLayoutWithCoder: keyed];
+        // TODO: NSViewLayoutGuides
 
         _needsDisplay = YES;
         _invalidRectCount = 0;
@@ -439,8 +447,35 @@ typedef struct __VFlags {
     [_layerContext setFrame: _frame];
 
     _translatesAutoresizingMaskIntoConstraints = YES;
+    [self _setDefaultLayoutPriorities];
 
     return self;
+}
+
+// Fork: Auto Layout del nib. Lo usa también NSCustomView, que arma la vista
+// con initWithFrame:. Las prioridades vienen como «{h, v}».
+- (void) _decodeAutoLayoutWithCoder: (NSCoder *) coder {
+    if ([coder decodeBoolForKey: @"NSDoNotTranslateAutoresizingMask"])
+        _translatesAutoresizingMaskIntoConstraints = NO;
+    if ([coder containsValueForKey: @"NSHuggingPriority"]) {
+        NSSize p = NSSizeFromString([coder decodeObjectForKey: @"NSHuggingPriority"]);
+        _horizontalContentHuggingPriority = p.width;
+        _verticalContentHuggingPriority = p.height;
+    }
+    if ([coder containsValueForKey: @"NSAntiCompressionPriority"]) {
+        NSSize p = NSSizeFromString([coder decodeObjectForKey: @"NSAntiCompressionPriority"]);
+        _horizontalContentCompressionResistancePriority = p.width;
+        _verticalContentCompressionResistancePriority = p.height;
+    }
+    [self addConstraints: [coder decodeObjectForKey: @"NSViewConstraints"]];
+}
+
+// Los valores por omisión de AppKit (NSLayoutPriorityDefaultLow y High).
+- (void) _setDefaultLayoutPriorities {
+    _horizontalContentHuggingPriority = 250;
+    _verticalContentHuggingPriority = 250;
+    _horizontalContentCompressionResistancePriority = 750;
+    _verticalContentCompressionResistancePriority = 750;
 }
 
 - (void) dealloc {
@@ -1162,6 +1197,7 @@ static inline void buildTransformsIfNeeded(NSView *self) {
         [self viewWillMoveToWindow: window];
 
         _window = window;
+        NSAutoLayoutSetNeedsLayout(window);
 
         if (_layerContext) {
             [_layerContext setSubwindow: [_window _createSubWindowWithFrame: [self frame]]];
@@ -2937,6 +2973,152 @@ static NSView *viewBeingPrinted = nil;
     } else {
         _verticalContentCompressionResistancePriority = contentCompressionResistancePriority;
     }
+}
+
+// Fork: Auto Layout. La vista guarda sus restricciones (en un objeto asociado,
+// para no mover los ivars de NSView, que las apps heredan) y el motor de la
+// ventana (NSAutoLayout.subproj) las resuelve antes de dibujar.
+
+static char NSViewConstraintsKey;
+static char NSViewNeedsUpdateConstraintsKey;
+
+// Lo llama NSLayoutConstraint cuando cambia su constante o su prioridad.
+- (void) _layoutConstraintsDidChange {
+    NSAutoLayoutSetNeedsLayout(_window);
+}
+
+- (NSMutableArray *) _mutableConstraints {
+    NSMutableArray *constraints = objc_getAssociatedObject(self, &NSViewConstraintsKey);
+    if (constraints == nil) {
+        constraints = [NSMutableArray array];
+        objc_setAssociatedObject(self, &NSViewConstraintsKey, constraints,
+                                 OBJC_ASSOCIATION_RETAIN);
+    }
+    return constraints;
+}
+
+- (NSArray<NSLayoutConstraint *> *) constraints {
+    return [NSArray arrayWithArray: [self _mutableConstraints]];
+}
+
+- (void) addConstraint: (NSLayoutConstraint *) constraint {
+    if (constraint == nil || [[self _mutableConstraints] containsObject: constraint])
+        return;
+    [[self _mutableConstraints] addObject: constraint];
+    [constraint _setActiveFlag: YES];
+    NSAutoLayoutSetNeedsLayout(_window);
+}
+
+- (void) addConstraints: (NSArray<NSLayoutConstraint *> *) constraints {
+    for (NSLayoutConstraint *constraint in constraints)
+        [self addConstraint: constraint];
+}
+
+- (void) removeConstraint: (NSLayoutConstraint *) constraint {
+    if (constraint == nil)
+        return;
+    [constraint _setActiveFlag: NO];
+    [[self _mutableConstraints] removeObject: constraint];
+    NSAutoLayoutSetNeedsLayout(_window);
+}
+
+- (void) removeConstraints: (NSArray<NSLayoutConstraint *> *) constraints {
+    for (NSLayoutConstraint *constraint in [[constraints copy] autorelease])
+        [self removeConstraint: constraint];
+}
+
+// El motor resuelve la ventana entera; no lleva la cuenta por vista.
+- (BOOL) needsLayout {
+    return NO;
+}
+
+- (void) setNeedsLayout: (BOOL) flag {
+    if (flag)
+        NSAutoLayoutSetNeedsLayout(_window);
+}
+
+- (void) layout {
+}
+
+- (void) layoutSubtreeIfNeeded {
+    [_window layoutIfNeeded];
+}
+
+- (BOOL) needsUpdateConstraints {
+    return objc_getAssociatedObject(self, &NSViewNeedsUpdateConstraintsKey) != nil;
+}
+
+- (void) setNeedsUpdateConstraints: (BOOL) flag {
+    objc_setAssociatedObject(self, &NSViewNeedsUpdateConstraintsKey,
+                             flag ? (id) kCFBooleanTrue : nil, OBJC_ASSOCIATION_ASSIGN);
+    if (flag)
+        NSAutoLayoutSetNeedsLayout(_window);
+}
+
+- (void) updateConstraints {
+}
+
+- (void) updateConstraintsForSubtreeIfNeeded {
+    [_window updateConstraintsIfNeeded];
+}
+
+- (NSSize) intrinsicContentSize {
+    return NSMakeSize(NSViewNoIntrinsicMetric, NSViewNoIntrinsicMetric);
+}
+
+- (void) invalidateIntrinsicContentSize {
+}
+
+- (NSSize) fittingSize {
+    return [self frame].size;
+}
+
+- (NSLayoutXAxisAnchor *) leadingAnchor {
+    return [NSLayoutXAxisAnchor _anchorWithItem: self attribute: NSLayoutAttributeLeading];
+}
+
+- (NSLayoutXAxisAnchor *) trailingAnchor {
+    return [NSLayoutXAxisAnchor _anchorWithItem: self attribute: NSLayoutAttributeTrailing];
+}
+
+- (NSLayoutXAxisAnchor *) leftAnchor {
+    return [NSLayoutXAxisAnchor _anchorWithItem: self attribute: NSLayoutAttributeLeft];
+}
+
+- (NSLayoutXAxisAnchor *) rightAnchor {
+    return [NSLayoutXAxisAnchor _anchorWithItem: self attribute: NSLayoutAttributeRight];
+}
+
+- (NSLayoutXAxisAnchor *) centerXAnchor {
+    return [NSLayoutXAxisAnchor _anchorWithItem: self attribute: NSLayoutAttributeCenterX];
+}
+
+- (NSLayoutYAxisAnchor *) topAnchor {
+    return [NSLayoutYAxisAnchor _anchorWithItem: self attribute: NSLayoutAttributeTop];
+}
+
+- (NSLayoutYAxisAnchor *) bottomAnchor {
+    return [NSLayoutYAxisAnchor _anchorWithItem: self attribute: NSLayoutAttributeBottom];
+}
+
+- (NSLayoutYAxisAnchor *) centerYAnchor {
+    return [NSLayoutYAxisAnchor _anchorWithItem: self attribute: NSLayoutAttributeCenterY];
+}
+
+- (NSLayoutYAxisAnchor *) firstBaselineAnchor {
+    return [NSLayoutYAxisAnchor _anchorWithItem: self attribute: NSLayoutAttributeFirstBaseline];
+}
+
+- (NSLayoutYAxisAnchor *) lastBaselineAnchor {
+    return [NSLayoutYAxisAnchor _anchorWithItem: self attribute: NSLayoutAttributeLastBaseline];
+}
+
+- (NSLayoutDimension *) widthAnchor {
+    return [NSLayoutDimension _anchorWithItem: self attribute: NSLayoutAttributeWidth];
+}
+
+- (NSLayoutDimension *) heightAnchor {
+    return [NSLayoutDimension _anchorWithItem: self attribute: NSLayoutAttributeHeight];
 }
 
 @end

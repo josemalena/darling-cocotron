@@ -20,8 +20,9 @@
 #import <AppKit/AppKitExport.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/NSString.h>
-
-typedef float NSLayoutPriority;
+// Fork: la clase, los enums y NSLayoutPriority viven en Foundation, que es
+// donde las apps enlazan NSLayoutConstraint.
+#import <Foundation/NSLayoutConstraint.h>
 
 typedef NS_ENUM(NSInteger, NSLayoutConstraintOrientation) {
 	NSLayoutConstraintOrientationHorizontal = 0,
@@ -30,3 +31,11 @@ typedef NS_ENUM(NSInteger, NSLayoutConstraintOrientation) {
 
 APPKIT_EXPORT const CGFloat NSViewNoInstrinsicMetric;
 APPKIT_EXPORT const CGFloat NSViewNoIntrinsicMetric;
+
+static const NSLayoutPriority NSLayoutPriorityRequired = 1000;
+static const NSLayoutPriority NSLayoutPriorityDefaultHigh = 750;
+static const NSLayoutPriority NSLayoutPriorityDragThatCanResizeWindow = 510;
+static const NSLayoutPriority NSLayoutPriorityWindowSizeStayPut = 500;
+static const NSLayoutPriority NSLayoutPriorityDragThatCannotResizeWindow = 490;
+static const NSLayoutPriority NSLayoutPriorityDefaultLow = 250;
+static const NSLayoutPriority NSLayoutPriorityFittingSizeCompression = 50;

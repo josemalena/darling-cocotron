@@ -462,6 +462,42 @@ APPKIT_EXPORT const NSViewFullScreenModeOptionKey NSFullScreenModeApplicationPre
 
 @end
 
+@class NSLayoutXAxisAnchor, NSLayoutYAxisAnchor, NSLayoutDimension;
+
+// Fork: Auto Layout sin motor (ver NSView.m).
+@interface NSView (NSConstraintBasedLayout)
+
+@property(readonly, copy) NSArray<NSLayoutConstraint *> *constraints;
+@property BOOL needsLayout;
+@property BOOL needsUpdateConstraints;
+@property(readonly) NSSize intrinsicContentSize;
+@property(readonly) NSSize fittingSize;
+
+@property(readonly, strong) NSLayoutXAxisAnchor *leadingAnchor;
+@property(readonly, strong) NSLayoutXAxisAnchor *trailingAnchor;
+@property(readonly, strong) NSLayoutXAxisAnchor *leftAnchor;
+@property(readonly, strong) NSLayoutXAxisAnchor *rightAnchor;
+@property(readonly, strong) NSLayoutXAxisAnchor *centerXAnchor;
+@property(readonly, strong) NSLayoutYAxisAnchor *topAnchor;
+@property(readonly, strong) NSLayoutYAxisAnchor *bottomAnchor;
+@property(readonly, strong) NSLayoutYAxisAnchor *centerYAnchor;
+@property(readonly, strong) NSLayoutYAxisAnchor *firstBaselineAnchor;
+@property(readonly, strong) NSLayoutYAxisAnchor *lastBaselineAnchor;
+@property(readonly, strong) NSLayoutDimension *widthAnchor;
+@property(readonly, strong) NSLayoutDimension *heightAnchor;
+
+- (void) addConstraint: (NSLayoutConstraint *) constraint;
+- (void) addConstraints: (NSArray<NSLayoutConstraint *> *) constraints;
+- (void) removeConstraint: (NSLayoutConstraint *) constraint;
+- (void) removeConstraints: (NSArray<NSLayoutConstraint *> *) constraints;
+- (void) layout;
+- (void) layoutSubtreeIfNeeded;
+- (void) updateConstraints;
+- (void) updateConstraintsForSubtreeIfNeeded;
+- (void) invalidateIntrinsicContentSize;
+
+@end
+
 @interface NSObject (NSView_toolTipOwner)
 - (NSString *) view: (NSView *) view
         stringForToolTip: (NSToolTipTag) tag
