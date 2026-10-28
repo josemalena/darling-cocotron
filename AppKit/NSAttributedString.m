@@ -139,12 +139,60 @@ NSUInteger NSUnderlineByWordMask = 0x8000;
                               attributes: attributes] autorelease];
 }
 
+// Fork: texto plano, que es lo que TextEdit pide al abrir un .txt. Con
+// CharacterEncoding en las opciones se usa esa y nada más (TextEdit prueba
+// varias por su cuenta); sin ella, la marca de orden de bytes, UTF-8 y, si
+// no es UTF-8 válido, Mac Roman, que lee cualquier byte.
+- _initWithPlainTextData: (NSData *) data
+                 options: (NSDictionary *) options
+      documentAttributes: (NSDictionary **) attributes
+                   error: (NSError **) error
+{
+    NSNumber *pedida = [options objectForKey: NSCharacterEncodingDocumentOption];
+    NSStringEncoding encoding = 0;
+    NSString *texto = nil;
+    const unsigned char *b = [data bytes];
+    NSUInteger n = [data length];
+
+    if (pedida != nil) {
+        encoding = [pedida unsignedIntegerValue];
+        texto = [[[NSString alloc] initWithData: data encoding: encoding] autorelease];
+    } else if (n >= 2 && ((b[0] == 0xFF && b[1] == 0xFE) || (b[0] == 0xFE && b[1] == 0xFF))) {
+        encoding = NSUnicodeStringEncoding;
+        texto = [[[NSString alloc] initWithData: data encoding: encoding] autorelease];
+    } else {
+        encoding = NSUTF8StringEncoding;
+        texto = [[[NSString alloc] initWithData: data encoding: encoding] autorelease];
+        if (texto == nil) {
+            encoding = NSMacOSRomanStringEncoding;
+            texto = [[[NSString alloc] initWithData: data encoding: encoding] autorelease];
+        }
+    }
+
+    if (texto == nil) {
+        if (error != NULL)
+            *error = [NSError errorWithDomain: NSCocoaErrorDomain
+                                         code: NSFileReadInapplicableStringEncodingError
+                                     userInfo: nil];
+        [self release];
+        return nil;
+    }
+
+    if (attributes != NULL)
+        *attributes = [NSDictionary dictionaryWithObjectsAndKeys:
+                NSPlainTextDocumentType, NSDocumentTypeDocumentAttribute,
+                [NSNumber numberWithUnsignedInteger: encoding], NSCharacterEncodingDocumentAttribute,
+                nil];
+
+    return [self initWithString: texto
+                     attributes: [options objectForKey: NSDefaultAttributesDocumentOption]];
+}
+
 - initWithData: (NSData *) data
                    options: (NSDictionary *) options
         documentAttributes: (NSDictionary **) attributes
                      error: (NSError **) error
 {
-    NSUnimplementedMethod();
     NSString *docType = [options objectForKey:NSDocumentTypeDocumentAttribute];
    
     //Infer the document format if not provided
@@ -207,8 +255,8 @@ NSUInteger NSUnderlineByWordMask = 0x8000;
         return nil;
     }
     else if([docType isEqual: NSPlainTextDocumentType]){
-        NSLog(@"NSAttributedString initFromData - dont know how to parse %@", docType);
-        return nil;
+        return [self _initWithPlainTextData: data options: options
+                         documentAttributes: attributes error: error];
     }
     else if([docType isEqual: NSRTFTextDocumentType]){
         return [self initWithRTF: data documentAttributes: attributes];
