@@ -37,21 +37,17 @@ NSColor *NSColorGetCatalogColor(NSColorListName catalogName,
 
 // Fork: un color del catálogo «System» (labelColor, controlBackgroundColor…)
 // no es fijo: se resuelve con la apariencia actual cada vez que se usa, como
-// en AppKit (NSView la pone mientras dibuja). Se guarda uno por tono.
-static BOOL currentAppearanceIsDark(void) {
-    NSAppearanceName match = [[NSAppearance currentAppearance]
-            bestMatchFromAppearancesWithNames: @[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ]];
-    return [match isEqualToString: NSAppearanceNameDarkAqua];
-}
-
+// en AppKit (NSView la pone mientras dibuja). Se guarda uno por apariencia.
 - (NSColor *) _resolvedColor {
     if (![_catalogName isEqualToString: @"System"])
         return _color;
-    BOOL dark = currentAppearanceIsDark();
-    NSColor **slot = dark ? &_darkColor : &_color;
+    NSSystemColorAppearance appearance = NSSystemColorCurrentAppearance();
+    NSColor **slot = appearance == NSSystemColorAppearanceAqua
+            ? &_color
+            : &_appearanceColors[appearance - 1];
     if (*slot == nil) {
         // Primero lo medido en Monterey; lo demás, del backend.
-        NSColor *color = NSSystemColorWithName(_colorName, dark);
+        NSColor *color = NSSystemColorWithName(_colorName, appearance);
         if (color == nil)
             color = [[NSDisplay currentDisplay] colorWithName: _colorName];
         *slot = [color copy];
@@ -73,7 +69,8 @@ static BOOL currentAppearanceIsDark(void) {
     [_colorName release];
     [_catalogName release];
     [_color release];
-    [_darkColor release];
+    for (int i = 0; i < 3; i++)
+        [_appearanceColors[i] release];
     NSDeallocateObject(self);
     return;
     [super dealloc];

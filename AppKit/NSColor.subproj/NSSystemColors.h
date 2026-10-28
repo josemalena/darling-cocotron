@@ -19,6 +19,19 @@
 
 #import <AppKit/NSColor.h>
 
-// El color del sistema con ese nombre medido en Monterey, claro u oscuro, o
+// Las cuatro apariencias que se midieron. Las de accesibilidad caen en la de
+// su tono (bestMatchFromAppearancesWithNames:).
+typedef enum {
+    NSSystemColorAppearanceAqua,
+    NSSystemColorAppearanceDarkAqua,
+    NSSystemColorAppearanceVibrantLight,
+    NSSystemColorAppearanceVibrantDark,
+    NSSystemColorAppearanceCount
+} NSSystemColorAppearance;
+
+// La apariencia actual (+[NSAppearance currentAppearance]) entre esas cuatro.
+NSSystemColorAppearance NSSystemColorCurrentAppearance(void);
+
+// El color del sistema con ese nombre medido en Monterey en esa apariencia, o
 // nil si no está en la tabla.
-NSColor *NSSystemColorWithName(NSString *name, BOOL dark);
+NSColor *NSSystemColorWithName(NSString *name, NSSystemColorAppearance appearance);

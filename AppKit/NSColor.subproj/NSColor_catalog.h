@@ -21,9 +21,10 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 @interface NSColor_catalog : NSColor {
     NSColor *_color;
-    // Fork: los del catálogo «System» se resuelven por apariencia: _color
-    // guarda el claro y _darkColor el oscuro, la primera vez que se usan.
-    NSColor *_darkColor;
+    // Fork: los del catálogo «System» se resuelven por apariencia la primera
+    // vez que se usan: _color guarda el de Aqua y _appearanceColors los de
+    // DarkAqua, VibrantLight y VibrantDark (NSSystemColors.h).
+    NSColor *_appearanceColors[3];
 }
 
 + (NSColor *) colorWithCatalogName: (NSColorListName) catalogName
