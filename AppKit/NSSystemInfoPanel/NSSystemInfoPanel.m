@@ -61,10 +61,13 @@ static NSSystemInfoPanel *_sharedInfoPanel = nil;
             objectForKey: @"CFBundleShortVersionString"];
     NSString *versionString = bundleVersion;
 
+    // Fork: como en la Mac, «Version 1.15 (355)».
     if (bundleShortVersion != nil)
         versionString =
-                [NSString stringWithFormat: @"%@ (%@)", bundleShortVersion,
-                                            bundleVersion];
+                bundleVersion ? [NSString stringWithFormat: @"Version %@ (%@)", bundleShortVersion, bundleVersion]
+                              : [NSString stringWithFormat: @"Version %@", bundleShortVersion];
+    else if (bundleVersion != nil)
+        versionString = [NSString stringWithFormat: @"Version %@", bundleVersion];
 
     if (versionString != nil)
         [versionField setStringValue: versionString];

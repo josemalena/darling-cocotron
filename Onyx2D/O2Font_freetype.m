@@ -96,7 +96,10 @@ FcConfig *O2FontSharedFontConfig() {
 // Pendiente: el archivo se abre sin elegir la instancia de la fuente variable,
 // así que el grosor todavía no se ve.
 static NSString *systemFontPattern(NSString *name) {
-    NSArray *prefixes = @[ @".AppleSystemUIFont", @".SFNSText", @".SFNSDisplay", @".SFNS" ];
+    // Lucida Grande fue la fuente de la interfaz hasta 10.10; la traen los nib
+    // viejos (el About de Cocotron) y no existe en Linux.
+    NSArray *prefixes = @[ @".AppleSystemUIFont", @".SFNSText", @".SFNSDisplay", @".SFNS",
+                           @".LucidaGrandeUI", @"LucidaGrande" ];
     for (NSString *prefix in prefixes) {
         if (![name hasPrefix: prefix])
             continue;

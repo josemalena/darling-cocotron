@@ -513,7 +513,8 @@ static NSString *const NSFontSystemFamilies = @"San Francisco,.SF NS,Noto Sans";
     // como lo traen los nib) va directo a Onyx2D, que lo traduce a la lista
     // San Francisco, .SF NS, Noto Sans. Pasado por postscriptNameForFontName:
     // quedaba convertido a Noto Sans antes de llegar.
-    if ([name hasPrefix: @".AppleSystemUIFont"] || [name hasPrefix: @".SFNS"])
+    if ([name hasPrefix: @".AppleSystemUIFont"] || [name hasPrefix: @".SFNS"] ||
+        [name hasPrefix: @"LucidaGrande"] || [name hasPrefix: @".LucidaGrandeUI"])
         ;
     // Name can be PS name or a display name - internally we want a PS name -
     // that's what Cocoa is doing
