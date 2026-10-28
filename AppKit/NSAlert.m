@@ -18,6 +18,7 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
+#import <objc/runtime.h>
 #import <AppKit/NSAlert.h>
 #import <AppKit/NSAttributedString.h>
 #import <AppKit/NSButton.h>
@@ -576,6 +577,9 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     _sheetDidEnd = selector;
 
     [self retain];
+    // Fork: para que la ventana X11 se declare «mint-macos-alerta» y no hoja.
+    objc_setAssociatedObject(_window, @selector(beginSheetModalForWindow:completionHandler:),
+                             [NSNumber numberWithBool: YES], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [NSApp beginSheet: _window
             modalForWindow: window
              modalDelegate: self

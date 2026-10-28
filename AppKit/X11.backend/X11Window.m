@@ -18,6 +18,7 @@
  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  SOFTWARE. */
 
+#import <objc/runtime.h>
 #import <AppKit/NSMenuWindow.h>
 #import <AppKit/NSPanel.h>
 #import <AppKit/NSPopUpWindow.h>
@@ -625,11 +626,52 @@ static pid_t hostPid(void) {
     _isOpaque = value;
 }
 
+// Fork: la hoja se declara como las de Fynder y GTK en mint-macos (Fynder
+// c5776ab9): DIALOG, modal, transient de la madre, sin entrada en el Muelle ni
+// en ⌘Tab, y WM_WINDOW_ROLE «mint-macos-hoja» («mint-macos-alerta» si es un
+// NSAlert). Con attach-modal-dialogs, Muffin la pega a la madre y la mueve con
+// ella; la posición y la animación las pone Muffin según la versión de macOS,
+// así que aquí no se calcula ninguna.
+- (void) declareSheetOfWindow: (X11Window *) parent {
+    if (_mapped) {
+        // El tipo y el estado solo se leen al mapear.
+        XUnmapWindow(_display, _window);
+        _mapped = NO;
+        XSync(_display, False);
+    }
+    _isModal = YES;
+
+    Atom tipo = XInternAtom(_display, "_NET_WM_WINDOW_TYPE_DIALOG", False);
+    XChangeProperty(_display, _window,
+                    XInternAtom(_display, "_NET_WM_WINDOW_TYPE", False),
+                    XA_ATOM, 32, PropModeReplace, (const unsigned char *) &tipo, 1);
+
+    Atom estados[3] = {
+            XInternAtom(_display, "_NET_WM_STATE_MODAL", False),
+            XInternAtom(_display, "_NET_WM_STATE_SKIP_TASKBAR", False),
+            XInternAtom(_display, "_NET_WM_STATE_SKIP_PAGER", False),
+    };
+    XChangeProperty(_display, _window,
+                    XInternAtom(_display, "_NET_WM_STATE", False), XA_ATOM, 32,
+                    PropModeReplace, (const unsigned char *) estados, 3);
+
+    if (parent != nil)
+        XSetTransientForHint(_display, _window, [parent windowHandle]);
+
+    // NSAlert marca su ventana con este objeto asociado al mostrarla como hoja.
+    BOOL esAlerta = objc_getAssociatedObject(_delegate, @selector(beginSheetModalForWindow:completionHandler:)) != nil;
+    const char *rol = esAlerta ? "mint-macos-alerta" : "mint-macos-hoja";
+    XChangeProperty(_display, _window,
+                    XInternAtom(_display, "WM_WINDOW_ROLE", False), XA_STRING, 8,
+                    PropModeReplace, (const unsigned char *) rol, strlen(rol));
+}
+
 - (void) sheetOrderFrontFromFrame: (NSRect) frame
                       aboveWindow: (CGWindow *) aboveWindow
 {
+    [self declareSheetOfWindow: (X11Window *) aboveWindow];
     [self setFrame: frame];
-    [self placeAboveWindow: [aboveWindow windowNumber]];
+    [self ensureMapped];
 }
 
 - (void) sheetOrderOutToFrame: (NSRect) frame {

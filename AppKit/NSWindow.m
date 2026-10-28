@@ -34,6 +34,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <AppKit/NSRaise.h>
 #import <AppKit/NSScreen.h>
 #import <AppKit/NSSheetContext.h>
+#import <objc/runtime.h>
 #import <AppKit/NSTextView.h>
 #import <AppKit/NSThemeFrame.h>
 #import <AppKit/NSToolTipWindow.h>
@@ -2325,6 +2326,25 @@ static BOOL _allowsAutomaticWindowTabbing;
                                                event coreGraphicsEvent]];
             return;
         }
+
+        // Fork: como en AppKit, la madre no recibe ratón ni teclado mientras
+        // tiene una hoja; lo demás (pintar, mover, cambiar de tamaño) sigue.
+        switch ([event type]) {
+        case NSLeftMouseDown:
+        case NSLeftMouseUp:
+        case NSLeftMouseDragged:
+        case NSRightMouseDown:
+        case NSRightMouseUp:
+        case NSRightMouseDragged:
+        case NSOtherMouseDown:
+        case NSOtherMouseUp:
+        case NSScrollWheel:
+        case NSKeyDown:
+        case NSKeyUp:
+            return;
+        default:
+            break;
+        }
     }
 
     BOOL shouldValidateToolbarItems = YES;
@@ -2905,11 +2925,12 @@ static BOOL _allowsAutomaticWindowTabbing;
     [sheet setFrameOrigin: origin];
 }
 
+// Fork: la posición de la hoja la pone Muffin (attach-modal-dialogs y el
+// perfil de versión de mint-macos), así que al mover o activar la madre solo
+// se trae la hoja al frente.
 - (void) _setSheetOriginAndFront {
-    if (_sheetContext != nil) {
-        [self _setSheetOrigin];
+    if (_sheetContext != nil)
         [[_sheetContext sheet] orderFront: nil];
-    }
 }
 
 - (void) _attachSheetContextOrderFrontAndAnimate:
@@ -2933,7 +2954,8 @@ static BOOL _allowsAutomaticWindowTabbing;
     [sheet display];
     [[sheet platformWindow] sheetOrderFrontFromFrame: sheetFrame
                                          aboveWindow: [self platformWindow]];
-    [self makeKeyWindow];
+    // Fork: como en AppKit, la key es la hoja; la madre sigue siendo la main.
+    [sheet makeKeyWindow];
 }
 
 - (void) _setSheetContext: (NSSheetContext *) sheetContext {
@@ -2957,6 +2979,128 @@ static BOOL _allowsAutomaticWindowTabbing;
 
     [_sheetContext release];
     _sheetContext = nil;
+}
+
+// Fork: la API de hojas con bloques. AppKit pone en cola la hoja que se pide
+// mientras otra está abierta en la misma madre, y la muestra cuando la primera
+// cierra. La cola vive en la madre como objeto asociado.
+static char NSWindowHojasEnCola;
+static char NSWindowEstiloDeBarra;
+
+- (NSMutableArray *) _sheetQueue {
+    NSMutableArray *cola = objc_getAssociatedObject(self, &NSWindowHojasEnCola);
+    if (cola == nil) {
+        cola = [NSMutableArray array];
+        objc_setAssociatedObject(self, &NSWindowHojasEnCola, cola,
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return cola;
+}
+
+- (void) beginSheet: (NSWindow *) sheet
+        completionHandler: (void (^)(NSInteger returnCode)) handler
+{
+    NSSheetContext *context =
+            [NSSheetContext sheetContextWithSheet: sheet
+                                    modalDelegate: nil
+                                   didEndSelector: NULL
+                                      contextInfo: NULL
+                                            frame: [sheet frame]];
+    [context setCompletionHandler: handler];
+
+    if (_sheetContext != nil) {
+        [[self _sheetQueue] addObject: context];
+        return;
+    }
+    [self _attachSheetContextOrderFrontAndAnimate: context];
+}
+
+// Una hoja crítica se muestra aunque haya otra: aquí basta con ponerla
+// delante de la cola, porque Muffin solo pega una hoja por madre.
+- (void) beginCriticalSheet: (NSWindow *) sheet
+          completionHandler: (void (^)(NSInteger returnCode)) handler
+{
+    if (_sheetContext == nil) {
+        [self beginSheet: sheet completionHandler: handler];
+        return;
+    }
+    NSSheetContext *context =
+            [NSSheetContext sheetContextWithSheet: sheet
+                                    modalDelegate: nil
+                                   didEndSelector: NULL
+                                      contextInfo: NULL
+                                            frame: [sheet frame]];
+    [context setCompletionHandler: handler];
+    [[self _sheetQueue] insertObject: context atIndex: 0];
+}
+
+- (void) endSheet: (NSWindow *) sheet {
+    [self endSheet: sheet returnCode: NSRunStoppedResponse];
+}
+
+- (void) endSheet: (NSWindow *) sheet returnCode: (NSInteger) returnCode {
+    [NSApp endSheet: sheet returnCode: returnCode];
+}
+
+// Llamado por NSApplication al cerrar la hoja de esta madre: saca la
+// siguiente de la cola, si hay.
+- (void) _beginNextQueuedSheet {
+    NSMutableArray *cola = objc_getAssociatedObject(self, &NSWindowHojasEnCola);
+    if (_sheetContext != nil || [cola count] == 0)
+        return;
+    NSSheetContext *context = [[[cola objectAtIndex: 0] retain] autorelease];
+    [cola removeObjectAtIndex: 0];
+    [self _attachSheetContextOrderFrontAndAnimate: context];
+}
+
+// Si la hoja estaba en la cola sin mostrarse, la saca y devuelve su contexto.
+- (NSSheetContext *) _removeQueuedSheet: (NSWindow *) sheet {
+    NSMutableArray *cola = objc_getAssociatedObject(self, &NSWindowHojasEnCola);
+    for (NSSheetContext *context in cola) {
+        if ([context sheet] == sheet) {
+            [[context retain] autorelease];
+            [cola removeObject: context];
+            return context;
+        }
+    }
+    return nil;
+}
+
+- (NSArray *) sheets {
+    NSMutableArray *todas = [NSMutableArray array];
+    if (_sheetContext != nil)
+        [todas addObject: [_sheetContext sheet]];
+    for (NSSheetContext *context in objc_getAssociatedObject(self, &NSWindowHojasEnCola))
+        [todas addObject: [context sheet]];
+    return todas;
+}
+
+- (NSWindow *) sheetParent {
+    for (NSWindow *ventana in [NSApp windows]) {
+        if (ventana != self && [ventana attachedSheet] == self)
+            return ventana;
+    }
+    return nil;
+}
+
+// El rectángulo del contenido en coordenadas de la ventana: sin la barra de
+// título (aquí no hay contenido debajo de la barra, como en full-size content).
+- (NSRect) contentLayoutRect {
+    NSRect marco = [self frame];
+    NSRect contenido = [self contentRectForFrameRect: marco];
+    contenido.origin.x -= marco.origin.x;
+    contenido.origin.y -= marco.origin.y;
+    return contenido;
+}
+
+// Solo se guarda: la barra de herramientas de Cocotron se dibuja siempre igual.
+- (NSWindowToolbarStyle) toolbarStyle {
+    return [objc_getAssociatedObject(self, &NSWindowEstiloDeBarra) integerValue];
+}
+
+- (void) setToolbarStyle: (NSWindowToolbarStyle) style {
+    objc_setAssociatedObject(self, &NSWindowEstiloDeBarra, [NSNumber numberWithInteger: style],
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 - (void) _flashWindow {

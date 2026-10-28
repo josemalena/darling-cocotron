@@ -27,6 +27,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
     void *_contextInfo;
     NSRect _frame;
     NSModalSession _session;
+    // Fork: el bloque de beginSheet:completionHandler: (copiado).
+    void (^_completionHandler)(NSModalResponse);
 }
 
 + (NSSheetContext *) sheetContextWithSheet: (NSWindow *) sheet
@@ -44,5 +46,8 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 - (void) setModalSession: (NSModalSession) session;
 - (NSModalSession) modalSession;
+
+- (void) setCompletionHandler: (void (^)(NSModalResponse)) handler;
+- (void (^)(NSModalResponse)) completionHandler;
 
 @end

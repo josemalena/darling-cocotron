@@ -39,6 +39,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 }
 
 - (void) dealloc {
+    [_completionHandler release];
     [_session release];
     [_sheet release];
     [super dealloc];
@@ -85,6 +86,16 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 - (NSModalSession) modalSession {
     return _session;
+}
+
+- (void) setCompletionHandler: (void (^)(NSModalResponse)) handler {
+    void (^copia)(NSModalResponse) = [handler copy];
+    [_completionHandler release];
+    _completionHandler = copia;
+}
+
+- (void (^)(NSModalResponse)) completionHandler {
+    return _completionHandler;
 }
 
 @end

@@ -101,6 +101,12 @@ NSApplication *NSApp = nil;
 - initWithOwner: owner;
 @end
 
+@interface NSApplication (HojasConBloque)
+- (void) _sheetDidEnd: (NSWindow *) sheet
+              context: (NSSheetContext *) context
+           returnCode: (NSModalResponse) returnCode;
+@end
+
 @implementation NSApplication
 
 + (NSApplication *) sharedApplication {
@@ -1171,28 +1177,49 @@ static BOOL automaticCustomizeTouchBarMenuItemEnabled;
         }
         [sheet _setSheetContext: nil];
     } else {
-        NSUInteger count = [_windows count];
+        // Fork: el contador era NSUInteger con «while (--count >= 0)», que no
+        // termina nunca si la hoja no está pegada a ninguna ventana.
+        NSArray *ventanas = [[_windows copy] autorelease];
 
-        while (--count >= 0) {
-            NSWindow *check = _windows[count];
+        for (NSWindow *check in ventanas) {
             NSSheetContext *context = [check _sheetContext];
-            IMP function;
 
             if ([context sheet] == sheet) {
                 [[context retain] autorelease];
-
                 [check _detachSheetContextAnimateAndOrderOut];
-
-                function = [[context modalDelegate]
-                        methodForSelector: [context didEndSelector]];
-                if (function != NULL)
-                    function([context modalDelegate], [context didEndSelector],
-                             sheet, returnCode, [context contextInfo]);
-
+                [self _sheetDidEnd: sheet context: context returnCode: returnCode];
+                [check _beginNextQueuedSheet];
+                return;
+            }
+        }
+        // Una hoja que esperaba en la cola sin mostrarse.
+        for (NSWindow *check in ventanas) {
+            NSSheetContext *context = [check _removeQueuedSheet: sheet];
+            if (context != nil) {
+                [self _sheetDidEnd: sheet context: context returnCode: returnCode];
                 return;
             }
         }
     }
+}
+
+// El aviso de fin: el bloque de beginSheet:completionHandler: o el selector
+// de beginSheet:modalForWindow:modalDelegate:didEndSelector:contextInfo:.
+- (void) _sheetDidEnd: (NSWindow *) sheet
+              context: (NSSheetContext *) context
+           returnCode: (NSModalResponse) returnCode
+{
+    void (^handler)(NSModalResponse) = [context completionHandler];
+    if (handler != nil) {
+        handler(returnCode);
+        return;
+    }
+    if ([context modalDelegate] == nil || [context didEndSelector] == NULL)
+        return;
+    IMP function = [[context modalDelegate] methodForSelector: [context didEndSelector]];
+    if (function != NULL)
+        function([context modalDelegate], [context didEndSelector], sheet,
+                 returnCode, [context contextInfo]);
 }
 
 - (void) endSheet: (NSWindow *) sheet {

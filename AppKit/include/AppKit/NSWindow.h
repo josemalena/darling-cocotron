@@ -120,6 +120,14 @@ typedef NS_ENUM(NSUInteger, NSWindowSharingType) {
 
 typedef int NSSelectionDirection;
 
+typedef NS_ENUM(NSInteger, NSWindowToolbarStyle) {
+    NSWindowToolbarStyleAutomatic,
+    NSWindowToolbarStyleExpanded,
+    NSWindowToolbarStylePreference,
+    NSWindowToolbarStyleUnified,
+    NSWindowToolbarStyleUnifiedCompact
+};
+
 typedef NS_ENUM(NSInteger, NSWindowTitleVisibility) {
     NSWindowTitleVisible = 0,
     NSWindowTitleHidden = 1
@@ -450,6 +458,18 @@ APPKIT_EXPORT const NSNotificationName NSWindowDidExposeNotification;
 - (NSButton *) standardWindowButton: (NSWindowButton) value;
 - (NSButtonCell *) defaultButtonCell;
 - (NSWindow *) attachedSheet;
+
+// Fork: la API de hojas con bloques (10.9) y lo que la rodea.
+- (void) beginSheet: (NSWindow *) sheet
+        completionHandler: (void (^)(NSInteger returnCode)) handler;
+- (void) beginCriticalSheet: (NSWindow *) sheet
+          completionHandler: (void (^)(NSInteger returnCode)) handler;
+- (void) endSheet: (NSWindow *) sheet;
+- (void) endSheet: (NSWindow *) sheet returnCode: (NSInteger) returnCode;
+@property(readonly, copy) NSArray *sheets;
+@property(readonly, weak) NSWindow *sheetParent;
+@property(readonly) NSRect contentLayoutRect;
+@property NSWindowToolbarStyle toolbarStyle;
 
 - (id) windowController;
 - (NSArray *) drawers;

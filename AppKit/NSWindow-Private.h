@@ -53,6 +53,9 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 - (void) _setSheetContext: (NSSheetContext *) sheetContext;
 - (NSSheetContext *) _sheetContext;
 - (void) _detachSheetContextAnimateAndOrderOut;
+// Fork: la cola de hojas de beginSheet:completionHandler:.
+- (void) _beginNextQueuedSheet;
+- (NSSheetContext *) _removeQueuedSheet: (NSWindow *) sheet;
 - (void) _attachDrawer: (NSDrawer *) drawer;
 - (void) _detachDrawer: (NSDrawer *) drawer;
 - (NSView *) _backgroundView;
