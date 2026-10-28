@@ -604,6 +604,7 @@ add_backend(X11
 		X11.backend/X11Pasteboard.m
 		X11.backend/X11Cursor.m
 		X11.backend/X11KeySymToUCS.m
+		X11.backend/X11DBusMenu.m
 	INFO_PLIST
 		X11.backend/Info.plist
 	DEPENDENCIES
@@ -622,4 +623,5 @@ add_backend(X11
 		Xcursor
 		fontconfig
 		xkbfile
+		dbus # Fork: menú global por DBusMenu (X11DBusMenu.m)
 )

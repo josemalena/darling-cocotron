@@ -33,6 +33,7 @@
 #import <Onyx2D/O2Surface.h>
 #import <QuartzCore/CAWindowOpenGLContext.h>
 
+#import "X11DBusMenu.h"
 #import "X11Display.h"
 #import "X11SubWindow.h"
 #import "X11Window.h"
@@ -425,10 +426,21 @@ static pid_t hostPid(void) {
     XFlush(_display);
 }
 
+// Fork: las ventanas con título se anotan en el Registrar del menú global,
+// que asocia el menú de la app con el xid de la ventana activa. Las de menú,
+// los popups y las ventanas sin borde no llevan menú.
+- (BOOL) _carriesGlobalMenu {
+    return (_styleMask & NSTitledWindowMask) &&
+           ![_delegate isKindOfClass: [NSMenuWindow class]] &&
+           ![_delegate isKindOfClass: [NSPopUpWindow class]];
+}
+
 - (void) ensureMapped {
     if (!_mapped) {
         XMapWindow(_display, _window);
         _mapped = YES;
+        if ([self _carriesGlobalMenu])
+            [[X11DBusMenu sharedMenu] registerWindow: _window];
     }
 }
 
@@ -483,6 +495,8 @@ static pid_t hostPid(void) {
     }
 
     if (_window) {
+        if ([self _carriesGlobalMenu])
+            [[X11DBusMenu sharedMenu] unregisterWindow: _window];
         XDestroyIC(_xic);
 
         [(X11Display *) [NSDisplay currentDisplay] setWindow: nil

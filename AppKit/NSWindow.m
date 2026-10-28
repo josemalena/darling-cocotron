@@ -218,6 +218,17 @@ static BOOL _allowsAutomaticWindowTabbing;
 /* This method is Cococtron specific and can be override by subclasses, do not
  * change method name */
 + (BOOL) hasMainMenuForStyleMask: (NSWindowStyleMask) styleMask {
+    // Fork: si el menú sale a la barra global del escritorio (X11DBusMenu,
+    // en el backend X11), no se pinta también dentro de la ventana. AppKit no
+    // enlaza el backend, por eso se pregunta por la clase en tiempo de
+    // ejecución; el backend ya está cargado cuando se crean las ventanas.
+    static int globalMenu = -1;
+    if (globalMenu < 0) {
+        Class exporter = NSClassFromString(@"X11DBusMenu");
+        globalMenu = [exporter performSelector: @selector(sharedMenu)] != nil;
+    }
+    if (globalMenu)
+        return NO;
     return styleMask & NSTitledWindowMask;
 }
 
