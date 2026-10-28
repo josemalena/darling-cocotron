@@ -18,6 +18,25 @@
 */
 
 #import <Foundation/NSObject.h>
+#import <AppKit/NSTouchBarItem.h>
+
+@class NSTouchBar;
+
+@protocol NSTouchBarDelegate <NSObject>
+@optional
+- (NSTouchBarItem *)touchBar:(NSTouchBar *)touchBar
+     makeItemForIdentifier:(NSTouchBarItemIdentifier)identifier;
+@end
 
 @interface NSTouchBar : NSObject
+@property(assign) id<NSTouchBarDelegate> delegate;
+@property(copy) NSSet<NSTouchBarItem *> *templateItems;
+@property(copy) NSArray<NSTouchBarItemIdentifier> *defaultItemIdentifiers;
+@property(copy) NSArray<NSTouchBarItemIdentifier> *customizationAllowedItemIdentifiers;
+@property(copy) NSArray<NSTouchBarItemIdentifier> *customizationRequiredItemIdentifiers;
+@property(copy) NSString *customizationIdentifier;
+@property(copy) NSTouchBarItemIdentifier principalItemIdentifier;
+@property(readonly, getter=isVisible) BOOL visible;
+@property(readonly, copy) NSArray<NSTouchBarItemIdentifier> *itemIdentifiers;
+- (NSTouchBarItem *)itemForIdentifier:(NSTouchBarItemIdentifier)identifier;
 @end

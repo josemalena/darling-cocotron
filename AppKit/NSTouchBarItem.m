@@ -18,6 +18,7 @@
 */
 
 #import <AppKit/NSTouchBarItem.h>
+#import <objc/runtime.h>
 
 NSTouchBarItemIdentifier const NSTouchBarItemIdentifierFixedSpaceLarge =
         @"NSTouchBarItemIdentifierFixedSpaceLarge";
@@ -41,8 +42,50 @@ NSTouchBarItemIdentifier const NSTouchBarItemIdentifierCharacterPicker =
 
 @implementation NSTouchBarItem
 
+static char NSTouchBarItemIdentifierKey, NSTouchBarItemLabelKey, NSTouchBarItemPriorityKey;
+
+- (instancetype)initWithIdentifier:(NSTouchBarItemIdentifier)identifier
+{
+    self = [super init];
+    if (self != nil)
+        objc_setAssociatedObject(self, &NSTouchBarItemIdentifierKey, identifier, OBJC_ASSOCIATION_COPY_NONATOMIC);
+    return self;
+}
+
+- (NSTouchBarItemIdentifier)identifier
+{
+    return objc_getAssociatedObject(self, &NSTouchBarItemIdentifierKey);
+}
+
+- (NSString *)customizationLabel
+{
+    return objc_getAssociatedObject(self, &NSTouchBarItemLabelKey) ?: @"";
+}
+
+- (void)setCustomizationLabel:(NSString *)label
+{
+    objc_setAssociatedObject(self, &NSTouchBarItemLabelKey, label, OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
+
+- (float)visibilityPriority
+{
+    return [objc_getAssociatedObject(self, &NSTouchBarItemPriorityKey) floatValue];
+}
+
+- (void)setVisibilityPriority:(float)priority
+{
+    objc_setAssociatedObject(self, &NSTouchBarItemPriorityKey, [NSNumber numberWithFloat:priority], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (BOOL)isVisible
+{
+    return NO;
+}
+
 - (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
 {
+    NSMethodSignature *signature = [super methodSignatureForSelector:aSelector];
+    if (signature != nil) return signature;
     return [NSMethodSignature signatureWithObjCTypes: "v@:"];
 }
 

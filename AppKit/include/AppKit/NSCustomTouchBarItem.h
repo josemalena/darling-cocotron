@@ -20,8 +20,11 @@
 #import <AppKit/AppKitExport.h>
 #import <AppKit/NSTouchBarItem.h>
 #import <Foundation/Foundation.h>
+@class NSView, NSViewController;
 
 @interface NSCustomTouchBarItem : NSTouchBarItem
+@property(retain) NSView *view;
+@property(retain) NSViewController *viewController;
 @end
 
 // Undocumented, used by Xcode

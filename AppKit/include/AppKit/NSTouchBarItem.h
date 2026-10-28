@@ -32,5 +32,9 @@ APPKIT_EXPORT NSTouchBarItemIdentifier const
         NSTouchBarItemIdentifierOtherItemsProxy;
 
 @interface NSTouchBarItem : NSObject <NSCoding>
-
+- (instancetype)initWithIdentifier:(NSTouchBarItemIdentifier)identifier;
+@property(readonly, copy) NSTouchBarItemIdentifier identifier;
+@property(copy) NSString *customizationLabel;
+@property float visibilityPriority;
+@property(readonly, getter=isVisible) BOOL visible;
 @end

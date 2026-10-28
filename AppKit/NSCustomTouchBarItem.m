@@ -18,11 +18,38 @@
 */
 
 #import <AppKit/NSCustomTouchBarItem.h>
+#import <AppKit/NSViewController.h>
+#import <objc/runtime.h>
 
 @implementation NSCustomTouchBarItem
 
+static char NSCustomTouchBarItemViewKey, NSCustomTouchBarItemControllerKey;
+
+- (NSView *)view
+{
+    NSView *view = objc_getAssociatedObject(self, &NSCustomTouchBarItemViewKey);
+    return view ?: [[self viewController] view];
+}
+
+- (void)setView:(NSView *)view
+{
+    objc_setAssociatedObject(self, &NSCustomTouchBarItemViewKey, view, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+- (NSViewController *)viewController
+{
+    return objc_getAssociatedObject(self, &NSCustomTouchBarItemControllerKey);
+}
+
+- (void)setViewController:(NSViewController *)controller
+{
+    objc_setAssociatedObject(self, &NSCustomTouchBarItemControllerKey, controller, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
 - (NSMethodSignature *)methodSignatureForSelector:(SEL)aSelector
 {
+    NSMethodSignature *signature = [super methodSignatureForSelector:aSelector];
+    if (signature != nil) return signature;
     return [NSMethodSignature signatureWithObjCTypes: "v@:"];
 }
 
