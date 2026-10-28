@@ -982,16 +982,17 @@ static NSDictionary *modeInfoToDictionary(const XRRModeInfo *mi, int depth) {
     return result;
 }
 
-// Fork (decisión de José, 27-10-2026): en mint-macos keyd entrega el ⌘ físico
-// como Control (⌘C llega como Ctrl+C) y deja pasar como Super lo que no tiene
-// regla (⌘Tab, ⌘1…). Por eso Control y Super son ⌘. El ⌃ real de la Mac no
-// llega distinto por teclado: ⌘C y ⌃C son lo mismo para X.
+// Fork: en mint-macos, keyd tiene una sección [darling-*] para las ventanas de
+// Darling (su WM_CLASS, ver X11Window.m) que deja pasar el ⌘ físico como Super
+// y el Control como Control (Infra, mint-macos b734b02; decisión de Planner,
+// 27-10-2026). Así Super es ⌘, Control es ⌃ y Alt es ⌥, como en la Mac.
+// Antes keyd convertía ⌘C en Ctrl+C y aquí Control también era ⌘.
 - (NSEventModifierFlags) modifierFlagsForState: (unsigned int) state {
     NSEventModifierFlags ret = 0;
     if (state & ShiftMask)
         ret |= NSShiftKeyMask;
     if (state & ControlMask)
-        ret |= NSCommandKeyMask;
+        ret |= NSControlKeyMask;
     // if (state & Mod2Mask) // Mod2Mask is numlock
     //   ret |= NSCommandKeyMask;
     if (state & LockMask)

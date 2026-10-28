@@ -215,10 +215,20 @@ static NSData *makeWindowIcon() {
     Atom atm = XInternAtom(_display, "WM_DELETE_WINDOW", False);
     XSetWMProtocols(_display, _window, &atm, 1);
 
-    const char *name = [[[NSProcessInfo processInfo] processName] UTF8String];
+    // Fork: res_name es el ejecutable y res_class «darling-» + el bundle id
+    // (decisión de Planner, 27-10-2026). Con la clase igual al ejecutable
+    // («Calculator») el Dock la confundía con apps de Linux del mismo nombre;
+    // así cada app tiene la suya (el Dock agrupa por clase) y keyd las cubre a
+    // todas con una sola sección [darling-*].
+    NSString *processName = [[NSProcessInfo processInfo] processName];
+    NSString *bundleID = [[NSBundle mainBundle] bundleIdentifier];
+    // En minúsculas: así la compara keyd-application-mapper (com.Foo también).
+    NSString *windowClass = [[NSString
+            stringWithFormat: @"darling-%@", bundleID ? bundleID : processName]
+            lowercaseString];
 
-    XClassHint classHint = {.res_name = (char *) name,
-                            .res_class = (char *) name};
+    XClassHint classHint = {.res_name = (char *) [processName UTF8String],
+                            .res_class = (char *) [windowClass UTF8String]};
     XSetClassHint(_display, _window, &classHint);
 
     [self setClientIdentity];
