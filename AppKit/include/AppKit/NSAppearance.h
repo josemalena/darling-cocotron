@@ -37,9 +37,21 @@ APPKIT_EXPORT NSString
 
 APPKIT_EXPORT NSString *const NSAppearanceNameControlStrip; // Undocumented
 
-@interface NSAppearance : NSObject <NSSecureCoding>
+#import <Foundation/NSArray.h>
 
+@interface NSAppearance : NSObject <NSSecureCoding> {
+    NSAppearanceName _name;
+}
+
+// Fork: una instancia compartida por nombre. La del sistema es Aqua hasta que
+// se lea el tema del escritorio.
 + (NSAppearance *) appearanceNamed: (NSAppearanceName) name;
+
+@property(class, retain) NSAppearance *currentAppearance;
+@property(readonly, copy) NSAppearanceName name;
+@property(readonly) BOOL allowsVibrancy;
+
+- (NSAppearanceName) bestMatchFromAppearancesWithNames: (NSArray<NSAppearanceName> *) appearances;
 
 @end
 
@@ -48,4 +60,10 @@ APPKIT_EXPORT NSString *const NSAppearanceNameControlStrip; // Undocumented
 @required
 @property (strong) NSAppearance *appearance;
 
+@optional
+@property(readonly, strong) NSAppearance *effectiveAppearance;
+
 @end
+
+// La apariencia del sistema: claro u oscuro según el escritorio.
+APPKIT_EXPORT NSAppearance *NSAppearanceForSystem(void);

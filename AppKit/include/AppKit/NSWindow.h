@@ -120,6 +120,11 @@ typedef NS_ENUM(NSUInteger, NSWindowSharingType) {
 
 typedef int NSSelectionDirection;
 
+typedef NS_ENUM(NSInteger, NSWindowTitleVisibility) {
+    NSWindowTitleVisible = 0,
+    NSWindowTitleHidden = 1
+};
+
 APPKIT_EXPORT const NSNotificationName NSWindowDidBecomeKeyNotification;
 APPKIT_EXPORT const NSNotificationName NSWindowDidResignKeyNotification;
 APPKIT_EXPORT const NSNotificationName NSWindowDidBecomeMainNotification;
@@ -247,9 +252,29 @@ APPKIT_EXPORT const NSNotificationName NSWindowDidExposeNotification;
     NSUserInterfaceItemIdentifier _identifier;
 
     BOOL _isAccessible;
+
+    BOOL _titlebarAppearsTransparent;
+    NSWindowTitleVisibility _titleVisibility;
+    BOOL _restorable;
+    Class _restorationClass;
+    NSAppearance *_appearance;
 }
 
 @property(class) BOOL allowsAutomaticWindowTabbing;
+
+// Fork: la barra de título la dibuja el gestor de ventanas (Muffin), así que
+// por ahora estas dos solo guardan el valor; las apps de 10.10 en adelante las
+// llaman al armar la ventana.
+@property BOOL titlebarAppearsTransparent;
+@property NSWindowTitleVisibility titleVisibility;
+
+// Fork: la restauración de estado se guarda pero todavía no se usa.
+@property(getter=isRestorable) BOOL restorable;
+@property(assign) Class restorationClass;
+
+// Fork: la apariencia propia de la ventana; si no tiene, la de la app.
+@property(retain) NSAppearance *appearance;
+@property(readonly, retain) NSAppearance *effectiveAppearance;
 
 + (NSWindowDepth) defaultDepthLimit;
 

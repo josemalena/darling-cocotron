@@ -73,6 +73,10 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 - (void) rightMouseDown: (NSEvent *) event;
 - (void) rightMouseDragged: (NSEvent *) event;
 
+- (void) invalidateRestorableState;
+- (void) encodeRestorableStateWithCoder: (NSCoder *) coder;
+- (void) restoreStateWithCoder: (NSCoder *) coder;
+
 @end
 
 @interface NSResponder (NSResponder_keyBindings)

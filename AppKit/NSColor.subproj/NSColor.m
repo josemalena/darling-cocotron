@@ -495,6 +495,103 @@ NSNotificationName const NSSystemColorsDidChangeNotification = @"NSSystemColorsD
                                       nil];
 }
 
+// Fork: los colores semánticos de macOS 10.10 en adelante. Sus valores los
+// resuelve el backend (X11Display colorWithName:), medidos en macOS 12.7.6.
+
++ (NSColor *) controlAccentColor {
+    return [NSColor colorWithCatalogName: @"System" colorName: @"controlAccentColor"];
+}
+
++ (NSColor *) underPageBackgroundColor {
+    return [NSColor colorWithCatalogName: @"System" colorName: @"underPageBackgroundColor"];
+}
+
++ (NSColor *) secondaryLabelColor {
+    return [NSColor colorWithCatalogName: @"System" colorName: @"secondaryLabelColor"];
+}
+
++ (NSColor *) tertiaryLabelColor {
+    return [NSColor colorWithCatalogName: @"System" colorName: @"tertiaryLabelColor"];
+}
+
++ (NSColor *) quaternaryLabelColor {
+    return [NSColor colorWithCatalogName: @"System" colorName: @"quaternaryLabelColor"];
+}
+
++ (NSColor *) placeholderTextColor {
+    return [NSColor colorWithCatalogName: @"System" colorName: @"placeholderTextColor"];
+}
+
++ (NSColor *) separatorColor {
+    return [NSColor colorWithCatalogName: @"System" colorName: @"separatorColor"];
+}
+
++ (NSColor *) findHighlightColor {
+    return [NSColor colorWithCatalogName: @"System" colorName: @"findHighlightColor"];
+}
+
++ (NSColor *) systemRedColor {
+    return [NSColor colorWithCatalogName: @"System" colorName: @"systemRedColor"];
+}
+
++ (NSColor *) systemOrangeColor {
+    return [NSColor colorWithCatalogName: @"System" colorName: @"systemOrangeColor"];
+}
+
++ (NSColor *) systemYellowColor {
+    return [NSColor colorWithCatalogName: @"System" colorName: @"systemYellowColor"];
+}
+
++ (NSColor *) systemGreenColor {
+    return [NSColor colorWithCatalogName: @"System" colorName: @"systemGreenColor"];
+}
+
++ (NSColor *) systemMintColor {
+    return [NSColor colorWithCatalogName: @"System" colorName: @"systemMintColor"];
+}
+
++ (NSColor *) systemTealColor {
+    return [NSColor colorWithCatalogName: @"System" colorName: @"systemTealColor"];
+}
+
++ (NSColor *) systemCyanColor {
+    return [NSColor colorWithCatalogName: @"System" colorName: @"systemCyanColor"];
+}
+
++ (NSColor *) systemBlueColor {
+    return [NSColor colorWithCatalogName: @"System" colorName: @"systemBlueColor"];
+}
+
++ (NSColor *) systemIndigoColor {
+    return [NSColor colorWithCatalogName: @"System" colorName: @"systemIndigoColor"];
+}
+
++ (NSColor *) systemPurpleColor {
+    return [NSColor colorWithCatalogName: @"System" colorName: @"systemPurpleColor"];
+}
+
++ (NSColor *) systemPinkColor {
+    return [NSColor colorWithCatalogName: @"System" colorName: @"systemPinkColor"];
+}
+
++ (NSColor *) systemBrownColor {
+    return [NSColor colorWithCatalogName: @"System" colorName: @"systemBrownColor"];
+}
+
++ (NSColor *) systemGrayColor {
+    return [NSColor colorWithCatalogName: @"System" colorName: @"systemGrayColor"];
+}
+
+// Fork: sin catálogo de assets (CoreUI es stub) no hay colores con nombre;
+// Apple devuelve nil cuando el nombre no está, y las apps lo esperan.
++ (NSColor *) colorNamed: (NSColorName) name {
+    return nil;
+}
+
++ (NSColor *) colorNamed: (NSColorName) name bundle: (NSBundle *) bundle {
+    return nil;
+}
+
 + (NSColor *) clearColor {
     return [NSColor colorWithCalibratedRed: 0 green: 0 blue: 0 alpha: 0];
 }

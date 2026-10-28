@@ -365,3 +365,95 @@ NSString *const kCAContentsFormatGray8Uint = @"Gray8";
 }
 
 @end
+
+// Fork: sombra, radio y borde (10.5 en adelante). Por ahora solo se guardan
+// (en objetos asociados, para no mover los ivars de CALayer) y no se dibujan;
+// las apps los ponen al armar sus vistas y se caían con «unrecognized selector».
+
+#import <objc/runtime.h>
+
+static char CALayerShadowOpacityKey, CALayerShadowRadiusKey, CALayerShadowOffsetKey,
+        CALayerShadowColorKey, CALayerCornerRadiusKey, CALayerBorderWidthKey,
+        CALayerBorderColorKey;
+
+static CGFloat CALayerGetFloat(id layer, const void *key, CGFloat defaultValue) {
+    NSNumber *value = objc_getAssociatedObject(layer, key);
+    return value != nil ? [value doubleValue] : defaultValue;
+}
+
+static void CALayerSetFloat(id layer, const void *key, CGFloat value) {
+    objc_setAssociatedObject(layer, key, [NSNumber numberWithDouble: value],
+                             OBJC_ASSOCIATION_RETAIN);
+}
+
+static CGColorRef CALayerGetColor(id layer, const void *key) {
+    return (CGColorRef) objc_getAssociatedObject(layer, key);
+}
+
+static void CALayerSetColor(id layer, const void *key, CGColorRef color) {
+    // Los CGColor de Onyx2D son objetos ObjC, así que se pueden asociar.
+    objc_setAssociatedObject(layer, key, (id) color, OBJC_ASSOCIATION_RETAIN);
+}
+
+@implementation CALayer (DarlingDecoration)
+
+- (float) shadowOpacity {
+    return CALayerGetFloat(self, &CALayerShadowOpacityKey, 0);
+}
+
+- (void) setShadowOpacity: (float) value {
+    CALayerSetFloat(self, &CALayerShadowOpacityKey, value);
+}
+
+- (CGFloat) shadowRadius {
+    return CALayerGetFloat(self, &CALayerShadowRadiusKey, 3);
+}
+
+- (void) setShadowRadius: (CGFloat) value {
+    CALayerSetFloat(self, &CALayerShadowRadiusKey, value);
+}
+
+- (CGSize) shadowOffset {
+    NSValue *value = objc_getAssociatedObject(self, &CALayerShadowOffsetKey);
+    return value != nil ? [value sizeValue] : CGSizeMake(0, -3);
+}
+
+- (void) setShadowOffset: (CGSize) value {
+    objc_setAssociatedObject(self, &CALayerShadowOffsetKey,
+                             [NSValue valueWithSize: value],
+                             OBJC_ASSOCIATION_RETAIN);
+}
+
+- (CGColorRef) shadowColor {
+    return CALayerGetColor(self, &CALayerShadowColorKey);
+}
+
+- (void) setShadowColor: (CGColorRef) value {
+    CALayerSetColor(self, &CALayerShadowColorKey, value);
+}
+
+- (CGFloat) cornerRadius {
+    return CALayerGetFloat(self, &CALayerCornerRadiusKey, 0);
+}
+
+- (void) setCornerRadius: (CGFloat) value {
+    CALayerSetFloat(self, &CALayerCornerRadiusKey, value);
+}
+
+- (CGFloat) borderWidth {
+    return CALayerGetFloat(self, &CALayerBorderWidthKey, 0);
+}
+
+- (void) setBorderWidth: (CGFloat) value {
+    CALayerSetFloat(self, &CALayerBorderWidthKey, value);
+}
+
+- (CGColorRef) borderColor {
+    return CALayerGetColor(self, &CALayerBorderColorKey);
+}
+
+- (void) setBorderColor: (CGColorRef) value {
+    CALayerSetColor(self, &CALayerBorderColorKey, value);
+}
+
+@end

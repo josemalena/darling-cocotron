@@ -22,6 +22,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <AppKit/NSResponder.h>
 #import <AppKit/NSRunningApplication.h>
 #import <AppKit/NSAlert.h>
+#import <AppKit/NSAppearance.h>
 #import <Foundation/NSNotification.h>
 #import <Foundation/NSRunLoop.h>
 
@@ -145,6 +146,10 @@ typedef NS_OPTIONS(NSUInteger, NSApplicationPresentationOptions) {
 @property(strong) NSMenu *helpMenu;
 @property(readonly) NSApplicationPresentationOptions currentSystemPresentationOptions;
 @property NSApplicationPresentationOptions presentationOptions;
+
+// Fork: la apariencia de la app (10.14); si no tiene, la del sistema.
+@property(retain) NSAppearance *appearance;
+@property(readonly, retain) NSAppearance *effectiveAppearance;
 
 + (NSApplication *) sharedApplication;
 

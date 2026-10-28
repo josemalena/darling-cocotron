@@ -18,6 +18,7 @@
 */
 
 #import <AppKit/NSAppearance.h>
+#import <Foundation/Foundation.h>
 
 NSString *const NSAppearanceNameAqua = @"NSAppearanceNameAqua";
 NSString *const NSAppearanceNameDarkAqua = @"NSAppearanceNameDarkAqua";
@@ -40,20 +41,99 @@ NSString *const NSAppearanceNameAccessibilityHighContrastVibrantDark =
 NSString *const NSAppearanceNameControlStrip =
         @"NSAppearanceNameControlStrip"; // Undocumented
 
+// Fork: antes appearanceNamed: devolvía [NSAppearance alloc], un objeto sin
+// inicializar. Ahora hay una instancia por nombre y se sabe si es oscura.
+
+static NSMutableDictionary *namedAppearances;
+static NSAppearance *currentAppearance;
+
+static BOOL isDarkName(NSAppearanceName name) {
+    return [name isEqualToString: NSAppearanceNameDarkAqua] ||
+           [name isEqualToString: NSAppearanceNameVibrantDark] ||
+           [name isEqualToString: NSAppearanceNameAccessibilityHighContrastDarkAqua] ||
+           [name isEqualToString: NSAppearanceNameAccessibilityHighContrastVibrantDark];
+}
+
+NSAppearance *NSAppearanceForSystem(void) {
+    // Pendiente: leer claro u oscuro del tema de Cinnamon.
+    return [NSAppearance appearanceNamed: NSAppearanceNameAqua];
+}
+
 @implementation NSAppearance
 
+@synthesize name = _name;
+
+- (instancetype) _initWithName: (NSAppearanceName) name {
+    self = [super init];
+    if (self != nil)
+        _name = [name copy];
+    return self;
+}
+
 + (NSAppearance *) appearanceNamed: (NSAppearanceName) name {
-    printf("STUB %s\n", __PRETTY_FUNCTION__);
-    return [NSAppearance alloc];
+    if (name == nil)
+        return nil;
+    @synchronized(self) {
+        if (namedAppearances == nil)
+            namedAppearances = [NSMutableDictionary new];
+        NSAppearance *appearance = [namedAppearances objectForKey: name];
+        if (appearance == nil) {
+            appearance = [[[NSAppearance alloc] _initWithName: name] autorelease];
+            [namedAppearances setObject: appearance forKey: name];
+        }
+        return appearance;
+    }
+}
+
++ (NSAppearance *) currentAppearance {
+    return currentAppearance != nil ? currentAppearance : NSAppearanceForSystem();
+}
+
++ (void) setCurrentAppearance: (NSAppearance *) appearance {
+    [appearance retain];
+    [currentAppearance release];
+    currentAppearance = appearance;
+}
+
+- (BOOL) allowsVibrancy {
+    return NO;
+}
+
+// Fork: método privado que usan las apps de Apple para teñir controles; sin
+// tinte, la misma apariencia.
+- (NSAppearance *) appearanceByApplyingTintColor: (id) tintColor {
+    return self;
+}
+
+// Devuelve el primer nombre de la lista que sea del mismo tono (claro u
+// oscuro) que esta apariencia; si ninguno lo es, el primero.
+- (NSAppearanceName) bestMatchFromAppearancesWithNames: (NSArray<NSAppearanceName> *) appearances {
+    BOOL dark = isDarkName(_name);
+    for (NSAppearanceName candidate in appearances) {
+        if ([candidate isEqualToString: _name])
+            return candidate;
+    }
+    for (NSAppearanceName candidate in appearances) {
+        if (isDarkName(candidate) == dark)
+            return candidate;
+    }
+    return [appearances count] > 0 ? [appearances objectAtIndex: 0] : nil;
+}
+
+- (void) dealloc {
+    [_name release];
+    [super dealloc];
 }
 
 - (void) encodeWithCoder: (NSCoder *) aCoder {
-    printf("STUB %s\n", __PRETTY_FUNCTION__);
 }
 
+// Las que trae un nib se toman como la del sistema: todavía no se sabe en qué
+// clave guarda el nombre.
 - (id) initWithCoder: (NSCoder *) aDecoder {
-    printf("STUB %s\n", __PRETTY_FUNCTION__);
-    return self;
+    NSAppearance *system = [NSAppearanceForSystem() retain];
+    [self release];
+    return system;
 }
 
 + (BOOL) supportsSecureCoding

@@ -27,6 +27,7 @@ typedef NSString *NSColorListName;
 typedef NSString *NSColorName;
 typedef NSString *NSColorSpaceName;
 
+@class NSBundle;
 @class NSImage;
 @class NSPasteboard;
 
@@ -55,6 +56,34 @@ typedef NSString *NSColorSpaceName;
 @property(class, strong, readonly) NSColor *gridColor;
 @property(class, strong, readonly) NSColor *headerTextColor;
 @property(class, strong, readonly) NSArray<NSColor *> *alternatingContentBackgroundColors;
+
+@property(class, strong, readonly) NSColor *secondaryLabelColor;
+@property(class, strong, readonly) NSColor *tertiaryLabelColor;
+@property(class, strong, readonly) NSColor *quaternaryLabelColor;
+@property(class, strong, readonly) NSColor *placeholderTextColor;
+@property(class, strong, readonly) NSColor *separatorColor;
+@property(class, strong, readonly) NSColor *controlAccentColor;
+@property(class, strong, readonly) NSColor *underPageBackgroundColor;
+@property(class, strong, readonly) NSColor *findHighlightColor;
+
+@property(class, strong, readonly) NSColor *systemRedColor;
+@property(class, strong, readonly) NSColor *systemOrangeColor;
+@property(class, strong, readonly) NSColor *systemYellowColor;
+@property(class, strong, readonly) NSColor *systemGreenColor;
+@property(class, strong, readonly) NSColor *systemMintColor;
+@property(class, strong, readonly) NSColor *systemTealColor;
+@property(class, strong, readonly) NSColor *systemCyanColor;
+@property(class, strong, readonly) NSColor *systemBlueColor;
+@property(class, strong, readonly) NSColor *systemIndigoColor;
+@property(class, strong, readonly) NSColor *systemPurpleColor;
+@property(class, strong, readonly) NSColor *systemPinkColor;
+@property(class, strong, readonly) NSColor *systemBrownColor;
+@property(class, strong, readonly) NSColor *systemGrayColor;
+
++ (NSColor *) colorWithCGColor: (CGColorRef) cgColor;
+
++ (NSColor *) colorNamed: (NSColorName) name;
++ (NSColor *) colorNamed: (NSColorName) name bundle: (NSBundle *) bundle;
 
 @property(class, strong, readonly) NSColor *controlColor;
 @property(class, strong, readonly) NSColor *controlBackgroundColor;

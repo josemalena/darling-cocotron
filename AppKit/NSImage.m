@@ -448,6 +448,22 @@ NSImageName const NSImageNameTouchBarVolumeUpTemplate =
     return self;
 }
 
+// Fork: AppKit vuelve a llamar el bloque cada vez que dibuja la imagen, a la
+// escala que toque; aquí se dibuja una sola vez, al crearla. Hipótesis: alcanza
+// para los íconos de las apps; «flipped» todavía no se aplica.
++ (NSImage *) imageWithSize: (NSSize) size
+                    flipped: (BOOL) drawingHandlerShouldBeCalledWithFlippedContext
+             drawingHandler: (BOOL (^)(NSRect dstRect)) drawingHandler
+{
+    NSImage *image = [[[self alloc] initWithSize: size] autorelease];
+    if (drawingHandler != nil && size.width > 0 && size.height > 0) {
+        [image lockFocus];
+        drawingHandler(NSMakeRect(0, 0, size.width, size.height));
+        [image unlockFocus];
+    }
+    return image;
+}
+
 - init {
     return [self initWithSize: NSMakeSize(0, 0)];
 }

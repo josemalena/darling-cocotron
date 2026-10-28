@@ -301,4 +301,15 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 - (void) noop: sender {
 }
 
+// Fork: la restauración de estado (10.7) no se guarda todavía; las apps lo
+// marcan al cambiar algo y no esperan respuesta.
+- (void) invalidateRestorableState {
+}
+
+- (void) encodeRestorableStateWithCoder: (NSCoder *) coder {
+}
+
+- (void) restoreStateWithCoder: (NSCoder *) coder {
+}
+
 @end

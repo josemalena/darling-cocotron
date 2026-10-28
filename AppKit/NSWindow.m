@@ -208,6 +208,15 @@ NSInteger NSBitsPerPixelFromDepth(NSWindowDepth depth) {
 
 @synthesize identifier = _identifier;
 @synthesize accessibilityElement = _isAccessible;
+@synthesize titlebarAppearsTransparent = _titlebarAppearsTransparent;
+@synthesize titleVisibility = _titleVisibility;
+@synthesize restorable = _restorable;
+@synthesize appearance = _appearance;
+
+- (NSAppearance *) effectiveAppearance {
+    return _appearance != nil ? _appearance : [NSApp effectiveAppearance];
+}
+@synthesize restorationClass = _restorationClass;
 
 static BOOL _allowsAutomaticWindowTabbing;
 
@@ -411,6 +420,7 @@ static BOOL _allowsAutomaticWindowTabbing;
 
 - (void) dealloc {
     [[NSNotificationCenter defaultCenter] removeObserver: self];
+    [_appearance release];
     [_childWindows release];
     [_title release];
     [_miniwindowTitle release];

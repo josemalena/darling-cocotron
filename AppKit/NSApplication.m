@@ -235,6 +235,36 @@ NSApplication *NSApp = nil;
     return _keyWindow;
 }
 
+// Fork: hay una sola NSApplication, así que su apariencia se guarda aquí y no
+// en un ivar nuevo.
+static NSAppearance *applicationAppearance;
+
+- (NSAppearance *) appearance {
+    return applicationAppearance;
+}
+
+- (void) setAppearance: (NSAppearance *) appearance {
+    [appearance retain];
+    [applicationAppearance release];
+    applicationAppearance = appearance;
+}
+
+- (NSAppearance *) effectiveAppearance {
+    return applicationAppearance != nil ? applicationAppearance
+                                        : NSAppearanceForSystem();
+}
+
+// Fork: sin Touch Bar no hay menú que personalizar; solo se recuerda el valor.
+static BOOL automaticCustomizeTouchBarMenuItemEnabled;
+
+- (BOOL) isAutomaticCustomizeTouchBarMenuItemEnabled {
+    return automaticCustomizeTouchBarMenuItemEnabled;
+}
+
+- (void) setAutomaticCustomizeTouchBarMenuItemEnabled: (BOOL) enabled {
+    automaticCustomizeTouchBarMenuItemEnabled = enabled;
+}
+
 - (void) _setKeyWindow: (NSWindow *) window {
     _keyWindow = window;
 }

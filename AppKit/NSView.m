@@ -74,6 +74,18 @@ const NSViewFullScreenModeOptionKey NSFullScreenModeApplicationPresentationOptio
 @synthesize translatesAutoresizingMaskIntoConstraints = _translatesAutoresizingMaskIntoConstraints;
 @synthesize appearance = _appearance;
 
+// Fork: la propia, si no la de la vista que la contiene, la de la ventana y
+// al final la de la app, como en AppKit.
+- (NSAppearance *) effectiveAppearance {
+    if (_appearance != nil)
+        return _appearance;
+    if ([self superview] != nil)
+        return [[self superview] effectiveAppearance];
+    if ([self window] != nil)
+        return [[self window] effectiveAppearance];
+    return [NSApp effectiveAppearance];
+}
+
 static BOOL NSViewLayersEnabled = YES;
 static BOOL NSShowAllViews = NO;
 
@@ -447,6 +459,7 @@ typedef struct __VFlags {
     [_draggedTypes release];
     [_trackingAreas release];
     [_contentFilters release];
+    [_appearance release]; // Fork: el @synthesize la retiene y nunca se soltaba
 
     if (_invalidRects != NULL)
         NSZoneFree(NULL, _invalidRects);

@@ -618,3 +618,31 @@ void NSAccessibilityPostNotificationWithUserInfo(id element,
 {
     printf("STUB %s\n", __PRETTY_FUNCTION__);
 }
+
+// Fork: la accesibilidad de 10.10 en adelante (accessibilityDescription) y la
+// vieja (accessibilitySetOverrideValue:forAttribute:) que las apps llaman al
+// armar sus vistas. No hay lector de pantalla del otro lado; se guarda la
+// descripción para quien la pida.
+
+#import <objc/runtime.h>
+
+static char NSObjectAccessibilityDescriptionKey;
+
+@implementation NSObject (DarlingAccessibility)
+
+- (NSString *) accessibilityDescription {
+    return objc_getAssociatedObject(self, &NSObjectAccessibilityDescriptionKey);
+}
+
+- (void) setAccessibilityDescription: (NSString *) description {
+    objc_setAssociatedObject(self, &NSObjectAccessibilityDescriptionKey,
+                             description, OBJC_ASSOCIATION_COPY);
+}
+
+- (BOOL) accessibilitySetOverrideValue: (id) value forAttribute: (NSString *) attribute {
+    if ([attribute isEqualToString: NSAccessibilityDescriptionAttribute])
+        [self setAccessibilityDescription: value];
+    return YES;
+}
+
+@end

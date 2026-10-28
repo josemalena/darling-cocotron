@@ -58,6 +58,9 @@ typedef enum {
 + imageNamed: (NSString *) name;
 
 - initWithSize: (NSSize) size;
++ (NSImage *) imageWithSize: (NSSize) size
+                    flipped: (BOOL) drawingHandlerShouldBeCalledWithFlippedContext
+             drawingHandler: (BOOL (^)(NSRect dstRect)) drawingHandler;
 - initWithData: (NSData *) data;
 - initWithContentsOfFile: (NSString *) path;
 - initWithContentsOfURL: (NSURL *) url;
