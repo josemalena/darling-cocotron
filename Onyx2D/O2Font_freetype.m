@@ -784,19 +784,24 @@ NSArray *O2FontCopyInstalledFacesSupportingLanguages(NSArray *languages, NSStrin
 static const struct { const char *family; const char *sameWidths; const char *generic; } standardFamilies[] = {
 #define TIMES_WIDTHS "TeX Gyre Termes,Nimbus Roman,Liberation Serif,Tinos,"
 #define HELVETICA_WIDTHS "TeX Gyre Heros,Nimbus Sans,Liberation Sans,Arimo,"
+// Fork: la fuente de la interfaz se busca en el orden que decidió José: «San Francisco», «.SF NS» (la de la Mac, tal como
+// la instala mint-macos en ~/.local/share/fonts) y «Noto Sans»; si no hay ninguna, la sans-serif de fontconfig.
+#define SYSTEM_FAMILIES ".SF NS,Noto Sans,"
 #define COURIER_WIDTHS "TeX Gyre Cursor,Nimbus Mono PS,Liberation Mono,Cousine,"
     { "Times", TIMES_WIDTHS, "serif" },          { "Times New Roman", "Liberation Serif,Tinos,", "serif" },
     { "Georgia", "Gelasio,", "serif" },          { "Helvetica", HELVETICA_WIDTHS, "sans-serif" },
     { "Helvetica Neue", "", "sans-serif" },      { "Arial", "Liberation Sans,Arimo,", "sans-serif" },
     { "Lucida Grande", "", "sans-serif" },       { "Geneva", "", "sans-serif" },
-    { "Verdana", "", "sans-serif" },             { "San Francisco", "", "sans-serif" },
-    { ".AppleSystemUIFont", "", "sans-serif" },  { ".AppleSystemUIFontSerif", "", "serif" },
+    { "Verdana", "", "sans-serif" },             { "San Francisco", SYSTEM_FAMILIES, "sans-serif" },
+    { ".AppleSystemUIFont", "San Francisco," SYSTEM_FAMILIES, "sans-serif" },
+    { ".AppleSystemUIFontSerif", "", "serif" },
     { ".AppleSystemUIFontMonospaced", "", "monospace" },
     { "Courier", COURIER_WIDTHS, "monospace" },  { "Courier New", "Liberation Mono,Cousine,", "monospace" },
     { "Menlo", "", "monospace" },                { "Monaco", "", "monospace" },
 #undef TIMES_WIDTHS
 #undef HELVETICA_WIDTHS
 #undef COURIER_WIDTHS
+#undef SYSTEM_FAMILIES
 };
 
 // The fontconfig pattern for a font name that is one of the families macOS ships: the name
