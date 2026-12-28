@@ -51,6 +51,7 @@
 #import "X11WindowManager.h"
 #import "X11RandR.h"
 #import "X11WindowOwner.h"
+#import "X11AppIdentity.h"
 #import "X11CursorTheme.h"
 #import "X11HotKey.h"
 #import <CoreGraphics/CGWindowPrivate.h>
@@ -823,8 +824,12 @@ static void queryWindowList(void* context)
 			CFRelease(boundsDictionary);
 		}
 
+		// Fork: la clase es «darling-<bundle id>», así que el nombre de la app sale de su propiedad.
+		NSString* ownerName = X11AppIdentityName(_display, client);
 		XClassHint classHint = {NULL, NULL};
-		if (XGetClassHint(_display, client, &classHint))
+		if (ownerName != nil)
+			[description setObject: ownerName forKey: (NSString*) kCGWindowOwnerName];
+		else if (XGetClassHint(_display, client, &classHint))
 		{
 			if (classHint.res_class != NULL)
 				[description setObject: [NSString stringWithUTF8String: classHint.res_class] forKey: (NSString*) kCGWindowOwnerName];

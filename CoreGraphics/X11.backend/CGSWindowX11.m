@@ -22,6 +22,7 @@
 #import "CGSX11InputMethod.h"
 #import "CGSSurfaceX11.h"
 #import "X11WindowOwner.h"
+#import "X11AppIdentity.h"
 #import "X11Monitors.h"
 #import "X11OpaqueRegion.h"
 #import "X11RoundedShape.h"
@@ -1153,9 +1154,8 @@ static CGFloat toplevelDeviceExtent(CGFloat points, CGFloat scale)
 	Atom deleteWindow = XInternAtom(_display, "WM_DELETE_WINDOW", False);
 	XSetWMProtocols(_display, window, &deleteWindow, 1);
 
-	const char* name = [[[NSProcessInfo processInfo] processName] UTF8String];
-	XClassHint classHint = {.res_name = (char*) name, .res_class = (char*) name};
-	XSetClassHint(_display, window, &classHint);
+	// Fork: WM_CLASS «darling-<bundle id>» y el nombre de la app en _DARLING_APP_NAME.
+	X11AppIdentityPublish(_display, window);
 
 	// _NET_WM_PID and WM_CLIENT_MACHINE, so that other clients, and other Darling processes listing windows,
 	// know whose window this is.
