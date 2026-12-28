@@ -32,6 +32,7 @@ CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
 #import <AppKit/NSWindow-Private.h>
 #import <AppKit/NSApplication.h>
 #import <Foundation/NSDictionary.h>
+#include "darling-ustring.h"
 
 #if __BLOCKS__
 @interface _NSAlertCompletionHandler : NSObject {
@@ -142,6 +143,16 @@ static NSSize sizeButtonRange(NSArray *buttons, NSRange range, NSStringDrawer *d
     [super dealloc];
 }
 
+// Fork: las teclas que documenta -addButtonWithTitle:: Intro para el primer botón, Escape para el que se titula
+// «Cancel» y ⌘D para «Don't Save» si no es el primero. El título puede venir traducido con la cadena de AppKit.
+// Prueba: tests/appkit-alert-key-equivalents.m
+static BOOL alertTitleIs(NSString *title, NSString *english, NSString *typographic) {
+    NSBundle *bundle = [NSBundle bundleForClass: [NSAlert class]];
+    return [title isEqualToString: english] || [title isEqualToString: typographic] ||
+           [title isEqualToString: NSLocalizedStringFromTableInBundle(english, nil, bundle, @"")] ||
+           [title isEqualToString: NSLocalizedStringFromTableInBundle(typographic, nil, bundle, @"")];
+}
+
 - (NSButton *) _addButtonWithTitle: (NSString *) title
                         returnCode: (NSModalResponse) returnCode
 {
@@ -151,6 +162,14 @@ static NSSize sizeButtonRange(NSArray *buttons, NSRange range, NSStringDrawer *d
     [result setTarget: self];
     [result setAction: @selector(_alertButton:)];
     [result setTag: returnCode];
+    if ([_buttons count] == 0) {
+        [result setKeyEquivalent: @"\r"];
+    } else if (alertTitleIs(title, @"Cancel", @"Cancel")) {
+        [result setKeyEquivalent: @"\033"];
+    } else if (alertTitleIs(title, @"Don't Save", DARLING_USTR("Don’t Save"))) {
+        [result setKeyEquivalent: @"d"];
+        [result setKeyEquivalentModifierMask: NSCommandKeyMask];
+    }
     [_buttons addObject: result];
     [result release];
     _needsLayout = YES;

@@ -1178,7 +1178,13 @@ static const int X11ChromelessCornerRadius = (int) kCGSToplevelHiddenTitlebarCor
     [_cgsWindow requestToplevelKeyboardFocus];
     // The window already holds the focus (the window manager gave it when the window was ordered in
     // and that did not make it key), so no FocusIn follows to report the request.
-    if ([_cgsWindow toplevelHoldsKeyboardFocus] && ![_delegate isKeyWindow])
+    // Fork: una hoja que el gestor no maneja (la de NSAlert) nunca recibe el foco que se pide arriba: xfwm4 ignora la
+    // petición, el foco de X se queda en la ventana madre, y Escape e Intro no llegaban a sus botones. Si la madre
+    // tiene el foco, la hoja pasa a ser la ventana key sin quitárselo, y así la barra de la madre no se ve inactiva;
+    // las teclas van a la ventana key (-[X11Display windowNumber:location:forKeyEvent:]).
+    BOOL sheetOfFocusedWindow = _overrideRedirect && !_menuWindow && [_delegate isSheet] &&
+                                _transientParent != nil && [_transientParent->_cgsWindow toplevelHoldsKeyboardFocus];
+    if (([_cgsWindow toplevelHoldsKeyboardFocus] || sheetOfFocusedWindow) && ![_delegate isKeyWindow])
         [(X11Display *) [NSDisplay currentDisplay] windowHoldsFocus: self];
 }
 
